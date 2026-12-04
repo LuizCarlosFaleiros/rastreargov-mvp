@@ -1,0 +1,191 @@
+/*
+ * Design tokens importados do Google Stitch (projeto "RastrearGov MVP").
+ * Conversão fiel do `tailwind.config` (v3, CDN) exportado pelo Stitch para o
+ * formato `@theme` do Tailwind CSS v4 usado neste projeto.
+ *
+ * Importado por `src/app/globals.css`.
+ */
+
+@theme {
+  /* Cores — coluna institucional (login) */
+  --color-institutional: #0f172a;
+  --color-on-institutional: #f8fafc;
+  --color-institutional-end: #1e3a8a;
+  --color-institutional-surface: #1e293b;
+  --color-institutional-muted: #cbd5e1;
+  --color-institutional-subtle: #94a3b8;
+
+  /* Cores — estados semânticos */
+  --color-success: #15803d;
+  --color-on-success: #ffffff;
+  --color-success-container: #dcfce7;
+  --color-on-success-container: #166534;
+  --color-warning: #b45309;
+  --color-on-warning: #ffffff;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #92400e;
+  --color-error: #dc2626;
+  --color-on-error: #ffffff;
+  --color-error-container: #fee2e2;
+  --color-on-error-container: #991b1b;
+  --color-whatsapp: #16a34a;
+  --color-whatsapp-hover: #15803d;
+
+  /* Cores — tema claro do painel */
+  --color-light-primary: #1e3a8a;
+  --color-light-on-primary: #ffffff;
+  --color-light-primary-hover: #172554;
+  --color-light-primary-container: #dbeafe;
+  --color-light-on-primary-container: #1e3a8a;
+  --color-light-secondary: #475569;
+  --color-light-on-secondary: #ffffff;
+  --color-light-background: #ffffff;
+  --color-light-on-background: #0f172a;
+  --color-light-surface: #ffffff;
+  --color-light-on-surface: #0f172a;
+  --color-light-surface-container-low: #f8fafc;
+  --color-light-surface-container: #f1f5f9;
+  --color-light-surface-container-high: #e2e8f0;
+  --color-light-on-surface-variant: #475569;
+  --color-light-outline: #64748b;
+  --color-light-outline-variant: #cbd5e1;
+  --color-light-outline-subtle: #e2e8f0;
+
+  /* Raios */
+  --radius: 8px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Espaçamentos */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 48px;
+  --spacing-page-margin: 48px;
+
+  /* Tipografia */
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--letter-spacing: -0.75px;
+  --text-display-lg--font-weight: 700;
+
+  --text-display-lg-mobile: 28px;
+  --text-display-lg-mobile--line-height: 36px;
+  --text-display-lg-mobile--letter-spacing: -0.5px;
+  --text-display-lg-mobile--font-weight: 700;
+
+  --text-headline-lg: 28px;
+  --text-headline-lg--line-height: 36px;
+  --text-headline-lg--letter-spacing: -0.5px;
+  --text-headline-lg--font-weight: 600;
+
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.25px;
+  --text-headline-md--font-weight: 600;
+
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--letter-spacing: 0px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--letter-spacing: 0px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0px;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.1px;
+  --text-label-md--font-weight: 500;
+
+  /* Movimento */
+  --transition-duration-state-change: 150ms;
+  --transition-duration-surface-enter: 220ms;
+  --transition-delay-state-change: 0ms;
+  --transition-delay-surface-enter: 0ms;
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Famílias tipográficas — Inter é carregada via next/font em src/app/layout.tsx */
+@theme inline {
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-headline: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-title: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-label: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  /* O preflight do Tailwind v4 removeu o cursor pointer padrão dos botões (v3 tinha). */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /*
+   * Ícones Material Symbols Outlined (fonte carregada em src/app/layout.tsx).
+   * Usamos uma classe própria (e não `.material-symbols-outlined`) para que
+   * utilitários como `text-[18px]` consigam sobrescrever o tamanho: a folha do
+   * Google Fonts é "unlayered" e venceria as camadas do Tailwind v4.
+   */
+  .stitch-icon {
+    font-family: "Material Symbols Outlined";
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1 !important;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    vertical-align: middle;
+    font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Grade sutil sobre o gradiente institucional da tela de login */
+@utility bg-institutional-grid {
+  background-image:
+    linear-gradient(to right, rgb(248 250 252 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(248 250 252 / 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Seta de <select> equivalente ao plugin @tailwindcss/forms usado pelo Stitch (sem nova dependência) */
+@utility select-chevron {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1.5em 1.5em;
+  print-color-adjust: exact;
+}
