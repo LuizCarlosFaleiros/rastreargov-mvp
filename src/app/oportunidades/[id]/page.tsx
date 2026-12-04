@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
 import { DashboardShell } from '@/components/domain/dashboard-shell';
 import {
@@ -87,6 +87,11 @@ function rotuloConfianca(nivel: string | null | undefined): string {
 
 export default async function DetalheOportunidadePage({ params, searchParams }: DetalhePageProps) {
   const auth = await requireAuthContext();
+
+  if (auth.acessoBloqueado) {
+    redirect('/assinatura');
+  }
+
   const { id } = await params;
 
   if (!z.string().uuid().safeParse(id).success) {

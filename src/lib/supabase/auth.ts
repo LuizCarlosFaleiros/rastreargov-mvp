@@ -8,11 +8,15 @@ export interface AuthContext {
   nome: string;
   email: string;
   role: 'owner' | 'admin' | 'operador';
+  isSuperAdmin: boolean;
+  acessoBloqueado: boolean;
+  diasRestantesTrial: number | null;
   empresa: {
     razaoSocial: string;
     nomeFantasia: string | null;
     plano: 'regional' | 'pro_nacional' | 'corporativo';
     statusAssinatura: 'trial' | 'ativa' | 'inadimplente' | 'cancelada';
+    trialAte: string | null;
   };
 }
 
@@ -28,20 +32,26 @@ interface UsuarioTenantRow {
         nome_fantasia: string | null;
         plano: 'regional' | 'pro_nacional' | 'corporativo';
         status_assinatura: 'trial' | 'ativa' | 'inadimplente' | 'cancelada';
+        trial_ate: string | null;
       }
     | Array<{
         razao_social: string;
         nome_fantasia: string | null;
         plano: 'regional' | 'pro_nacional' | 'corporativo';
         status_assinatura: 'trial' | 'ativa' | 'inadimplente' | 'cancelada';
+        trial_ate: string | null;
       }>
     | null;
 }
 
-/**
- * Garante sessão válida no servidor e deriva o tenant_id exclusivamente via RLS.
- * Redireciona para /login se não autenticado ou sem vínculo ativo.
- */
+function verificarSuperAdmin(email: string): boolean {
+  const lista = (process.env.SUPER_ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return lista.includes(email.trim().toLowerCase());
+}
+
 export async function requireAuthContext(): Promise<AuthContext> {
   const supabase = await createClient();
   const {
@@ -56,7 +66,7 @@ export async function requireAuthContext(): Promise<AuthContext> {
   const { data, error } = await supabase
     .from('usuarios')
     .select(
-      'id, tenant_id, nome, email, role, tenants(razao_social, nome_fantasia, plano, status_assinatura)'
+      'id, tenant_id, nome, email, role, tenants(razao_social, nome_fantasia, plano, status_assinatura, trial_ate)'
     )
     .eq('auth_user_id', user.id)
     .eq('ativo', true)
@@ -73,6 +83,24 @@ export async function requireAuthContext(): Promise<AuthContext> {
     redirect('/login?erro=tenant_invalido');
   }
 
+  const isSuperAdmin = verificarSuperAdmin(row.email);
+  const agoraMs = Date.now();
+  const trialAteMs = tenant.trial_ate ? new Date(tenant.trial_ate).getTime() : null;
+
+  let diasRestantesTrial: number | null = null;
+  if (tenant.status_assinatura === 'trial' && trialAteMs !== null) {
+    diasRestantesTrial = Math.max(0, Math.ceil((trialAteMs - agoraMs) / (1000 * 60 * 60 * 24)));
+  }
+
+  const trialVencido =
+    tenant.status_assinatura === 'trial' && trialAteMs !== null && agoraMs > trialAteMs;
+
+  const acessoBloqueado =
+    !isSuperAdmin &&
+    (tenant.status_assinatura === 'inadimplente' ||
+      tenant.status_assinatura === 'cancelada' ||
+      trialVencido);
+
   return {
     authUserId: user.id,
     usuarioId: row.id,
@@ -80,11 +108,23 @@ export async function requireAuthContext(): Promise<AuthContext> {
     nome: row.nome,
     email: row.email,
     role: row.role,
+    isSuperAdmin,
+    acessoBloqueado,
+    diasRestantesTrial,
     empresa: {
       razaoSocial: tenant.razao_social,
       nomeFantasia: tenant.nome_fantasia,
       plano: tenant.plano,
       statusAssinatura: tenant.status_assinatura,
+      trialAte: tenant.trial_ate,
     },
   };
+}
+
+export async function requireSuperAdminContext(): Promise<AuthContext> {
+  const auth = await requireAuthContext();
+  if (!auth.isSuperAdmin) {
+    redirect('/dashboard');
+  }
+  return auth;
 }

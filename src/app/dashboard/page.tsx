@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { DashboardShell } from '@/components/domain/dashboard-shell';
 import {
   OportunidadesScreen,
@@ -109,6 +110,7 @@ function buildFunnelHref(baseParams: Record<string, string>, statusKey: string):
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const auth = await requireAuthContext();
+  const bloqueado = auth.acessoBloqueado;
   const params = await searchParams;
 
   const queryText = getSingleParam(params.q);
@@ -151,7 +153,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  // Aplica filtros de tela
+  // Aplica filtros de tela (sem vazar município/órgão/processo na busca quando bloqueado)
   const filtered = allMatches.filter(({ op, score_aderencia, status_funil, resumo_ia_json }) => {
     if (status_funil !== activeFunnelKey) return false;
     if ((score_aderencia ?? 0) < minScore) return false;
@@ -161,15 +163,17 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     }
     if (queryText) {
       const q = queryText.toLowerCase();
-      const haystack = [
-        op.nome_orgao,
-        op.municipio_nome ?? '',
-        op.objeto_bruto,
-        resumo_ia_json?.resumo_executivo ?? '',
-        op.numero_processo,
-      ]
-        .join(' ')
-        .toLowerCase();
+      const haystack = bloqueado
+        ? [op.modalidade, op.uf].join(' ').toLowerCase()
+        : [
+            op.nome_orgao,
+            op.municipio_nome ?? '',
+            op.objeto_bruto,
+            resumo_ia_json?.resumo_executivo ?? '',
+            op.numero_processo,
+          ]
+            .join(' ')
+            .toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;
@@ -218,17 +222,25 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       id: m.id,
       scorePercent: m.score_aderencia ?? 0,
       modalidade: m.op.modalidade,
-      orgaoLabel: `${m.op.nome_orgao} (${municipioUf})`,
-      referenceLabel: `Processo ${formatarNumeroProcesso(m.op.numero_processo, m.op.ano)}`,
-      summary: resumo?.resumo_executivo || m.op.objeto_bruto.slice(0, 220),
-      criticalRequirements: (resumo?.exigencias_criticas ?? []).map((label) => ({ label })),
+      orgaoLabel: bloqueado
+        ? `Órgão e município ocultos (${m.op.uf})`
+        : `${m.op.nome_orgao} (${municipioUf})`,
+      referenceLabel: bloqueado
+        ? 'Processo bloqueado — escolha um plano para desbloquear'
+        : `Processo ${formatarNumeroProcesso(m.op.numero_processo, m.op.ano)}`,
+      summary: bloqueado
+        ? 'Seu período de testes encerrou. Assine um plano para revelar o município, o órgão, o resumo completo da IA e o link do edital.'
+        : resumo?.resumo_executivo || m.op.objeto_bruto.slice(0, 220),
+      criticalRequirements: bloqueado
+        ? []
+        : (resumo?.exigencias_criticas ?? []).map((label) => ({ label })),
       estimatedValueLabel: formatarMoedaBRL(m.op.valor_estimado, m.op.valor_sigiloso),
       estimatedValueIsNumeric: valorNumerico,
       deadlineLabel: m.op.data_encerramento
         ? `Encerra em ${formatarDataHoraBR(m.op.data_encerramento)}`
         : 'Prazo não informado',
       status: m.status_funil,
-      detailsHref: `/oportunidades/${m.id}`,
+      detailsHref: bloqueado ? '/assinatura' : `/oportunidades/${m.id}`,
     };
   });
 
@@ -238,6 +250,35 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   return (
     <DashboardShell auth={auth} activeKey="oportunidades">
+      {auth.isSuperAdmin && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
+          <span>Modo Super Admin ativo.</span>
+          <Link
+            href="/admin"
+            className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+          >
+            Abrir Painel /admin →
+          </Link>
+        </div>
+      )}
+
+      {bloqueado && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950">
+          <div>
+            <p className="font-semibold">Seu período de testes encerrou.</p>
+            <p className="text-amber-800">
+              Você ainda pode ver o volume e o score das oportunidades, mas município, órgão e editais estão bloqueados.
+            </p>
+          </div>
+          <Link
+            href="/assinatura"
+            className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+          >
+            Escolher um plano
+          </Link>
+        </div>
+      )}
+
       <OportunidadesScreen
         lastSyncLabel={lastSyncLabel}
         configureProfilesHref="/perfis"
