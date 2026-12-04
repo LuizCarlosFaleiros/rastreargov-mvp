@@ -1,10 +1,8 @@
-name: RastrearGov — Ciclo PNCP + Matching IA
+name: RastrearGov - Ciclo PNCP e Matching IA
 
 on:
   schedule:
-    # Executa a cada 2 horas (UTC), todos os dias
     - cron: '0 */2 * * *'
-  # Permite disparar manualmente pela aba "Actions" do GitHub para testar na hora
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +15,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Checkout do repositório
+      - name: Checkout do repositorio
         uses: actions/checkout@v4
 
       - name: Configurar Node.js 22
@@ -26,7 +24,7 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Instalar dependências
+      - name: Instalar dependencias
         run: npm ci
 
       - name: Executar coleta PNCP e matching IA
