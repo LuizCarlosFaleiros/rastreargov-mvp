@@ -83,7 +83,7 @@ export interface PerfisMonitoramentoScreenProps {
 }
 
 const inputClasses =
-  "w-full rounded border border-light-outline-variant bg-light-surface px-3.5 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20 transition-colors duration-state-change";
+  "w-full min-w-0 rounded border border-light-outline-variant bg-light-surface px-3.5 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20 transition-colors duration-state-change";
 
 const F = MONITORING_PROFILE_FORM_FIELDS;
 
@@ -104,14 +104,22 @@ export function PerfisMonitoramentoScreen({
     <>
       {/* Cabeçalho */}
       <header className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-lg text-light-on-surface">Perfis de Monitoramento</h1>
+        <div className="flex min-w-0 flex-col gap-gutter-xs">
+          <h1 className="font-headline text-headline-lg text-light-on-surface">
+            Perfis de Monitoramento
+          </h1>
           <p className="text-pretty font-body text-body-md text-light-on-surface-variant">
             Defina exatamente o que o radar deve buscar e enviar no seu WhatsApp
           </p>
         </div>
 
-        <Link href={newProfileHref} className={cx(primaryButtonClasses, "shrink-0 gap-gutter-xs px-5 py-2.5 text-label-lg")}>
+        <Link
+          href={newProfileHref}
+          className={cx(
+            primaryButtonClasses,
+            "w-full shrink-0 gap-gutter-xs px-5 py-2.5 text-label-lg sm:w-auto",
+          )}
+        >
           + Novo Perfil
         </Link>
       </header>
@@ -123,15 +131,17 @@ export function PerfisMonitoramentoScreen({
         {/* Coluna Esquerda — Configuração do Perfil Ativo */}
         <section
           aria-label="Configuração do Perfil Ativo"
-          className="flex flex-col gap-gutter-lg rounded border border-light-outline-subtle bg-light-surface p-gutter-lg lg:col-span-7"
+          className="flex min-w-0 flex-col gap-gutter-lg rounded border border-light-outline-subtle bg-light-surface p-gutter-md sm:p-gutter-lg lg:col-span-7"
         >
           <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-subtle pb-gutter-md">
-            <h2 className="font-headline text-headline-md text-light-on-surface">Configuração do Perfil Ativo</h2>
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              Configuração do Perfil Ativo
+            </h2>
             <ToggleSwitch name={F.active} label="Monitoramento Ativo" defaultChecked={profile.active} />
           </div>
 
           {/* Nome do Perfil */}
-          <label className="flex w-full flex-col gap-1.5">
+          <label className="flex w-full min-w-0 flex-col gap-1.5">
             <span className="font-label text-label-lg text-light-on-surface">Nome do Perfil</span>
             <input
               type="text"
@@ -160,9 +170,11 @@ export function PerfisMonitoramentoScreen({
           />
 
           {/* Abrangência Geográfica */}
-          <div className="flex flex-col gap-gutter-md border-t border-light-outline-subtle pt-gutter-md">
+          <div className="flex min-w-0 flex-col gap-gutter-md border-t border-light-outline-subtle pt-gutter-md">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-              <span className="font-label text-label-lg text-light-on-surface">Abrangência Geográfica</span>
+              <span className="font-label text-label-lg text-light-on-surface">
+                Abrangência Geográfica
+              </span>
               <ToggleSwitch
                 name={F.nationwide}
                 label="Monitorar todo o Brasil (Nacional)"
@@ -173,24 +185,30 @@ export function PerfisMonitoramentoScreen({
 
             <UfMultiSelect name={F.ufs} options={availableUfs} defaultSelected={profile.ufs} />
 
-            <label className="flex w-full flex-col gap-1.5">
-              <span className="font-body text-body-sm text-light-on-surface-variant">Municípios específicos (IBGE)</span>
+            <label className="flex w-full min-w-0 flex-col gap-1.5">
+              <span className="font-body text-body-sm text-light-on-surface-variant">
+                Municípios específicos (IBGE)
+              </span>
               <input
                 type="text"
                 name={F.municipalities}
                 defaultValue={profile.municipalities}
-                placeholder="Opcional: ex. São José do Rio Preto, Nhandeara, Sorocaba..."
+                placeholder="Opcional: ex. 3549805, 3532603..."
                 className={cx(inputClasses, "py-2")}
               />
             </label>
           </div>
 
           {/* Faixa de Valor Estimado */}
-          <div className="flex flex-col gap-gutter-sm border-t border-light-outline-subtle pt-gutter-md">
-            <span className="font-label text-label-lg text-light-on-surface">Faixa de Valor Estimado</span>
+          <div className="flex min-w-0 flex-col gap-gutter-sm border-t border-light-outline-subtle pt-gutter-md">
+            <span className="font-label text-label-lg text-light-on-surface">
+              Faixa de Valor Estimado
+            </span>
             <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface-variant">Valor Mínimo R$</span>
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface-variant">
+                  Valor Mínimo R$
+                </span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -199,8 +217,10 @@ export function PerfisMonitoramentoScreen({
                   className={cx(inputClasses, "py-2 tabular-nums")}
                 />
               </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface-variant">Valor Máximo R$</span>
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface-variant">
+                  Valor Máximo R$
+                </span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -213,13 +233,16 @@ export function PerfisMonitoramentoScreen({
           </div>
 
           {/* Rodapé do card esquerdo */}
-          <div className="flex items-center justify-between gap-gutter-md border-t border-light-outline-subtle pt-gutter-md">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-md border-t border-light-outline-subtle pt-gutter-md">
             {saveStatusMessage ? (
-              <span role="status" className="font-body text-body-sm text-success">
+              <span role="status" className="min-w-0 break-words font-body text-body-sm text-success">
                 {saveStatusMessage}
               </span>
             ) : null}
-            <button type="submit" className={cx(primaryButtonClasses, "ml-auto px-5 py-2.5 text-label-lg")}>
+            <button
+              type="submit"
+              className={cx(primaryButtonClasses, "w-full px-5 py-2.5 text-label-lg sm:ml-auto sm:w-auto")}
+            >
               Salvar Alterações do Perfil
             </button>
           </div>
@@ -228,10 +251,12 @@ export function PerfisMonitoramentoScreen({
         {/* Coluna Direita — Alertas no WhatsApp */}
         <aside
           aria-label="Alertas no WhatsApp"
-          className="flex flex-col gap-gutter-lg rounded border border-light-outline-subtle bg-light-surface p-gutter-lg lg:col-span-5"
+          className="flex min-w-0 flex-col gap-gutter-lg rounded border border-light-outline-subtle bg-light-surface p-gutter-md sm:p-gutter-lg lg:col-span-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-subtle pb-gutter-md">
-            <h2 className="font-headline text-headline-md text-light-on-surface">Alertas no WhatsApp</h2>
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              Alertas no WhatsApp
+            </h2>
             <span
               className={cx(
                 "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1",
@@ -241,7 +266,10 @@ export function PerfisMonitoramentoScreen({
               )}
             >
               <span
-                className={cx("h-2 w-2 rounded-full", alerts.channelActive ? "bg-success" : "bg-light-outline")}
+                className={cx(
+                  "h-2 w-2 rounded-full",
+                  alerts.channelActive ? "bg-success" : "bg-light-outline",
+                )}
                 aria-hidden="true"
               />
               <span className="font-label text-label-md">
@@ -250,8 +278,10 @@ export function PerfisMonitoramentoScreen({
             </span>
           </div>
 
-          <label className="flex w-full flex-col gap-1.5">
-            <span className="font-label text-label-lg text-light-on-surface">Número de WhatsApp para Alertas</span>
+          <label className="flex w-full min-w-0 flex-col gap-1.5">
+            <span className="font-label text-label-lg text-light-on-surface">
+              Número de WhatsApp para Alertas
+            </span>
             <input
               type="tel"
               inputMode="tel"
@@ -263,12 +293,14 @@ export function PerfisMonitoramentoScreen({
             />
           </label>
 
-          <label className="flex w-full flex-col gap-1.5">
-            <span className="font-label text-label-lg text-light-on-surface">Score Mínimo para Envio Automático</span>
+          <label className="flex w-full min-w-0 flex-col gap-1.5">
+            <span className="font-label text-label-lg text-light-on-surface">
+              Score Mínimo para Envio Automático
+            </span>
             <select
               name={F.whatsAppMinScore}
               defaultValue={alerts.minScore}
-              className="select-chevron w-full rounded border border-light-outline-variant bg-light-surface py-2.5 pr-9 pl-3.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20"
+              className="select-chevron w-full min-w-0 rounded border border-light-outline-variant bg-light-surface py-2.5 pr-9 pl-3.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20"
             >
               {minScoreOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -298,22 +330,30 @@ export function PerfisMonitoramentoScreen({
 
           {/* Prévia visual compacta (balão estilo WhatsApp) */}
           {preview ? (
-            <div className="flex flex-col gap-gutter-sm border-t border-light-outline-subtle pt-gutter-md">
-              <span className="font-label text-label-md text-light-outline">Prévia da mensagem no celular</span>
-              <div className="rounded border border-light-outline-subtle bg-light-surface-container-low p-gutter-md">
-                <div className="flex flex-col gap-gutter-xs rounded border border-success/20 bg-success-container/40 p-3.5 text-light-on-surface">
-                  <div className="flex items-center justify-between gap-gutter-sm">
-                    <span className="font-label text-label-md text-on-success-container">{preview.headerLabel}</span>
+            <div className="flex min-w-0 flex-col gap-gutter-sm border-t border-light-outline-subtle pt-gutter-md">
+              <span className="font-label text-label-md text-light-outline">
+                Prévia da mensagem no celular
+              </span>
+              <div className="min-w-0 rounded border border-light-outline-subtle bg-light-surface-container-low p-gutter-md">
+                <div className="flex min-w-0 flex-col gap-gutter-xs rounded border border-success/20 bg-success-container/40 p-3.5 text-light-on-surface">
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <span className="font-label text-label-md text-on-success-container">
+                      {preview.headerLabel}
+                    </span>
                     <span className="font-label text-label-md text-light-on-surface-variant tabular-nums">
                       {preview.timeLabel}
                     </span>
                   </div>
-                  <p className="font-body text-body-sm text-light-on-surface">
+                  <p className="break-words font-body text-body-sm text-light-on-surface">
                     <strong>{preview.orgaoLabel}</strong> • Valor:{" "}
                     <span className="tabular-nums">{preview.valueLabel}</span>
                   </p>
-                  <p className="text-pretty font-body text-body-sm text-light-on-surface-variant">{preview.summary}</p>
-                  <span className="pt-1 font-label text-label-md text-light-primary">{preview.linkLabel}</span>
+                  <p className="break-words text-pretty font-body text-body-sm text-light-on-surface-variant">
+                    {preview.summary}
+                  </p>
+                  <span className="break-all pt-1 font-label text-label-md text-light-primary">
+                    {preview.linkLabel}
+                  </span>
                 </div>
               </div>
             </div>
@@ -330,7 +370,7 @@ export function PerfisMonitoramentoScreen({
               <span>Enviar Alerta de Teste</span>
             </button>
             {testAlertStatusMessage ? (
-              <span role="status" className="text-center font-body text-body-sm text-success">
+              <span role="status" className="break-words text-center font-body text-body-sm text-success">
                 {testAlertStatusMessage}
               </span>
             ) : null}

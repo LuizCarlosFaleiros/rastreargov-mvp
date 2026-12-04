@@ -59,11 +59,11 @@ export function KeywordChipsField({
   }
 
   return (
-    <div className="flex flex-col gap-gutter-sm">
+    <div className="flex min-w-0 flex-col gap-gutter-sm">
       <label htmlFor={inputId} className="font-label text-label-lg text-light-on-surface">
         {label}
       </label>
-      <div className="flex gap-gutter-sm">
+      <div className="flex min-w-0 gap-gutter-sm">
         <input
           id={inputId}
           type="text"
@@ -72,12 +72,12 @@ export function KeywordChipsField({
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="flex-1 rounded border border-light-outline-variant bg-light-surface px-3.5 py-2 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20"
+          className="min-w-0 flex-1 rounded border border-light-outline-variant bg-light-surface px-3.5 py-2 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20"
         />
         <button
           type="button"
           onClick={addKeyword}
-          className="rounded border border-light-outline-variant bg-light-surface px-3.5 py-2 font-label text-label-md text-light-on-surface transition-colors duration-state-change hover:bg-light-surface-container-low"
+          className="shrink-0 rounded border border-light-outline-variant bg-light-surface px-3.5 py-2 font-label text-label-md text-light-on-surface transition-colors duration-state-change hover:bg-light-surface-container-low"
         >
           Adicionar
         </button>
@@ -88,15 +88,18 @@ export function KeywordChipsField({
           {keywords.map((keyword) => (
             <li
               key={keyword}
-              className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-1", toneClasses.chip)}
+              className={cx(
+                "inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1",
+                toneClasses.chip,
+              )}
             >
               <input type="hidden" name={name} value={keyword} />
-              <span className="font-label text-label-md">{keyword}</span>
+              <span className="break-words font-label text-label-md">{keyword}</span>
               <button
                 type="button"
                 aria-label={`Remover ${keyword}`}
                 onClick={() => setKeywords((current) => current.filter((item) => item !== keyword))}
-                className={cx("inline-flex items-center justify-center rounded-full p-0.5", toneClasses.remove)}
+                className={cx("inline-flex shrink-0 items-center justify-center rounded-full p-0.5", toneClasses.remove)}
               >
                 <MaterialIcon name="close" className="text-[14px]" />
               </button>
