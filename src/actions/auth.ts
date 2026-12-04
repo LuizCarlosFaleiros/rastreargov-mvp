@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { z } from 'zod';
@@ -72,5 +73,6 @@ export async function loginMagicLinkAction(formData: FormData): Promise<void> {
 export async function logoutAction(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect('/login');
+  revalidatePath('/', 'layout');
+  redirect('/');
 }
