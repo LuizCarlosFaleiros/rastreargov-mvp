@@ -20,16 +20,29 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 
 const LIMITE_IA_POR_PERFIL = Number(process.env.MAX_IA_PER_RUN || 5);
 
+interface TenantStatus {
+  status_assinatura: string;
+  trial_ate: string | null;
+  razao_social: string;
+}
+
 interface PerfilAtivo {
   id: string;
   tenant_id: string;
   nome_perfil: string;
   palavras_positivas: string[];
   palavras_negativas: string[];
-  tenants: {
-    status_assinatura: string;
-    razao_social: string;
-  } | null;
+  tenants: TenantStatus | TenantStatus[] | null;
+}
+
+function tenantAcessoAtivo(tenant: TenantStatus | null): boolean {
+  if (!tenant) return false;
+  if (tenant.status_assinatura === 'ativa') return true;
+  if (tenant.status_assinatura === 'trial') {
+    if (!tenant.trial_ate) return true;
+    return new Date(tenant.trial_ate).getTime() > Date.now();
+  }
+  return false;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -41,26 +54,31 @@ async function main() {
 
   const { data: perfis, error: errPerfis } = await supabase
     .from('perfis_monitoramento')
-    .select('id, tenant_id, nome_perfil, palavras_positivas, palavras_negativas, tenants(status_assinatura, razao_social)')
+    .select(
+      'id, tenant_id, nome_perfil, palavras_positivas, palavras_negativas, tenants(status_assinatura, trial_ate, razao_social)'
+    )
     .eq('ativo', true);
 
   if (errPerfis) {
     throw new Error(`Erro ao carregar perfis: ${errPerfis.message}`);
   }
 
-  const perfisElegiveis = ((perfis ?? []) as unknown as PerfilAtivo[]).filter(
-    (p) => p.tenants && ['trial', 'ativa'].includes(p.tenants.status_assinatura)
-  );
+  const perfisElegiveis = ((perfis ?? []) as unknown as PerfilAtivo[])
+    .map((p) => {
+      const tenant = Array.isArray(p.tenants) ? p.tenants[0] ?? null : p.tenants;
+      return { ...p, tenant };
+    })
+    .filter((p) => tenantAcessoAtivo(p.tenant));
 
   if (perfisElegiveis.length === 0) {
-    console.log('[MATCHING] Nenhum perfil ativo com assinatura válida encontrado.');
+    console.log('[MATCHING] Nenhum perfil ativo com assinatura ou trial válido encontrado.');
     return;
   }
 
   let totalMatchesGravados = 0;
 
   for (const perfil of perfisElegiveis) {
-    console.log(`\n[MATCHING] Perfil: "${perfil.nome_perfil}" (${perfil.tenants?.razao_social})`);
+    console.log(`\n[MATCHING] Perfil: "${perfil.nome_perfil}" (${perfil.tenant?.razao_social})`);
 
     // 1. Pré-filtro SQL em português (custo zero de IA)
     const { data: candidatas, error: errRpc } = await supabase.rpc('buscar_oportunidades_candidatas', {

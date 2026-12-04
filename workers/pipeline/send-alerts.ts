@@ -8,7 +8,7 @@ import type { ResumoIA } from '../../src/lib/schemas/oportunidade';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov-mvp.vercel.app').replace(/\/$/, '');
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov.vercel.app').replace(/\/$/, '');
 const SCORE_MINIMO = Number(process.env.ALERT_MIN_SCORE || 70);
 const LIMITE_ENVIOS_POR_CICLO = Number(process.env.MAX_ALERTS_PER_RUN || 10);
 
@@ -20,11 +20,17 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 });
 
+interface TenantStatus {
+  status_assinatura: string;
+  trial_ate: string | null;
+}
+
 interface MatchParaAlerta {
   id: string;
   tenant_id: string;
   score_aderencia: number;
   resumo_ia_json: ResumoIA | null;
+  tenants: TenantStatus | TenantStatus[] | null;
   perfis_monitoramento:
     | {
         nome_perfil: string;
@@ -59,6 +65,16 @@ interface MatchParaAlerta {
         data_encerramento: string | null;
       }>
     | null;
+}
+
+function tenantAcessoAtivo(tenant: TenantStatus | null): boolean {
+  if (!tenant) return false;
+  if (tenant.status_assinatura === 'ativa') return true;
+  if (tenant.status_assinatura === 'trial') {
+    if (!tenant.trial_ate) return true;
+    return new Date(tenant.trial_ate).getTime() > Date.now();
+  }
+  return false;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -100,7 +116,7 @@ async function main() {
   const { data: rawMatches, error: errMatches } = await supabase
     .from('matches_oportunidades')
     .select(
-      'id, tenant_id, score_aderencia, resumo_ia_json, perfis_monitoramento(nome_perfil, ativo, whatsapp_destino, whatsapp_opt_in), oportunidades(nome_orgao, municipio_nome, uf, modalidade, valor_estimado, valor_sigiloso, data_encerramento)'
+      'id, tenant_id, score_aderencia, resumo_ia_json, tenants(status_assinatura, trial_ate), perfis_monitoramento(nome_perfil, ativo, whatsapp_destino, whatsapp_opt_in), oportunidades(nome_orgao, municipio_nome, uf, modalidade, valor_estimado, valor_sigiloso, data_encerramento)'
     )
     .gte('score_aderencia', SCORE_MINIMO)
     .eq('status_funil', 'novo')
@@ -113,18 +129,22 @@ async function main() {
 
   const candidatos = ((rawMatches ?? []) as unknown as MatchParaAlerta[])
     .map((row) => {
+      const tenant = Array.isArray(row.tenants) ? row.tenants[0] ?? null : row.tenants;
       const perfil = Array.isArray(row.perfis_monitoramento)
         ? row.perfis_monitoramento[0]
         : row.perfis_monitoramento;
       const op = Array.isArray(row.oportunidades) ? row.oportunidades[0] : row.oportunidades;
+
+      if (!tenantAcessoAtivo(tenant)) return null;
       if (!perfil || !op) return null;
       if (!perfil.ativo || !perfil.whatsapp_opt_in || !perfil.whatsapp_destino) return null;
+
       return { ...row, perfil, op };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
   if (candidatos.length === 0) {
-    console.log('[ALERTAS] Nenhum match elegível com WhatsApp ativo encontrado.');
+    console.log('[ALERTAS] Nenhum match elegível com assinatura ativa e WhatsApp habilitado.');
     return;
   }
 
