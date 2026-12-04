@@ -1,0 +1,124 @@
+import dotenv from 'dotenv';
+dotenv.config({ path: '.env.local' });
+
+import { createClient } from '@supabase/supabase-js';
+import {
+  resumirOportunidadeComIA,
+  type OportunidadeCandidata,
+} from './ai-summarizer';
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+  throw new Error('Variáveis NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY ausentes no .env.local.');
+}
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+  auth: { persistSession: false },
+});
+
+const LIMITE_IA_POR_PERFIL = Number(process.env.MAX_IA_PER_RUN || 5);
+
+interface PerfilAtivo {
+  id: string;
+  tenant_id: string;
+  nome_perfil: string;
+  palavras_positivas: string[];
+  palavras_negativas: string[];
+  tenants: {
+    status_assinatura: string;
+    razao_social: string;
+  } | null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function main() {
+  console.log('[MATCHING] Buscando perfis ativos...');
+
+  const { data: perfis, error: errPerfis } = await supabase
+    .from('perfis_monitoramento')
+    .select('id, tenant_id, nome_perfil, palavras_positivas, palavras_negativas, tenants(status_assinatura, razao_social)')
+    .eq('ativo', true);
+
+  if (errPerfis) {
+    throw new Error(`Erro ao carregar perfis: ${errPerfis.message}`);
+  }
+
+  const perfisElegiveis = ((perfis ?? []) as unknown as PerfilAtivo[]).filter(
+    (p) => p.tenants && ['trial', 'ativa'].includes(p.tenants.status_assinatura)
+  );
+
+  if (perfisElegiveis.length === 0) {
+    console.log('[MATCHING] Nenhum perfil ativo com assinatura válida encontrado.');
+    return;
+  }
+
+  let totalMatchesGravados = 0;
+
+  for (const perfil of perfisElegiveis) {
+    console.log(`\n[MATCHING] Perfil: "${perfil.nome_perfil}" (${perfil.tenants?.razao_social})`);
+
+    // 1. Pré-filtro SQL em português (custo zero de IA)
+    const { data: candidatas, error: errRpc } = await supabase.rpc('buscar_oportunidades_candidatas', {
+      p_perfil_id: perfil.id,
+      p_limite: LIMITE_IA_POR_PERFIL,
+    });
+
+    if (errRpc) {
+      console.error(`  ✖ Erro no pré-filtro SQL: ${errRpc.message}`);
+      continue;
+    }
+
+    const lista = (candidatas ?? []) as OportunidadeCandidata[];
+    console.log(`  → Pré-filtro SQL encontrou ${lista.length} candidata(s) inédita(s).`);
+
+    // 2. Resumo blindado com IA + validação Zod
+    for (const op of lista) {
+      try {
+        const resumo = await resumirOportunidadeComIA(op, {
+          palavras_positivas: perfil.palavras_positivas,
+          palavras_negativas: perfil.palavras_negativas,
+        });
+
+        if (!resumo) continue;
+
+        const { error: errUpsert } = await supabase.from('matches_oportunidades').upsert(
+          {
+            tenant_id: perfil.tenant_id,
+            oportunidade_id: op.id,
+            perfil_id: perfil.id,
+            resumo_ia_json: resumo,
+            score_aderencia: resumo.score_aderencia,
+            confianca_extracao: resumo.confianca_extracao,
+            status_funil: 'novo',
+          },
+          { onConflict: 'tenant_id,oportunidade_id' }
+        );
+
+        if (errUpsert) {
+          console.error(`  ✖ Erro ao gravar match (${op.id}): ${errUpsert.message}`);
+        } else {
+          totalMatchesGravados++;
+          console.log(
+            `  ✔ [Score ${resumo.score_aderencia}%] ${op.municipio_nome ?? op.uf} — ${resumo.resumo_executivo}`
+          );
+        }
+      } catch (err) {
+        console.error(`  ✖ Falha ao resumir oportunidade ${op.id}:`, (err as Error).message);
+      }
+
+      await sleep(700); // Respeita rate-limit da API Gemini
+    }
+  }
+
+  console.log(`\n[MATCHING] Ciclo concluído. Total de matches gravados: ${totalMatchesGravados}`);
+}
+
+main().catch((err) => {
+  console.error('[MATCHING] Erro fatal:', err);
+  process.exit(1);
+});
