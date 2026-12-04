@@ -6,6 +6,7 @@ const envArgs = existsSync('.env.local') ? ['--env-file=.env.local'] : [];
 const etapas = [
   { nome: 'Coletor PNCP', script: 'workers/collectors/pncp.ts' },
   { nome: 'Matching e Resumo IA', script: 'workers/pipeline/run-matching.ts' },
+  { nome: 'Alertas WhatsApp', script: 'workers/pipeline/send-alerts.ts' },
 ];
 
 console.log('====================================================');

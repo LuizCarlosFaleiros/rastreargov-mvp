@@ -163,22 +163,11 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            {!isAuthenticated ? (
-              <Link
-                href="/login"
-                className={cx(
-                  secondaryButtonClasses,
-                  'hidden px-4 py-2 text-label-lg sm:inline-flex',
-                )}
-              >
-                Entrar
-              </Link>
-            ) : null}
             <Link
               href={primaryCtaHref}
               className={cx(primaryButtonClasses, 'px-4 py-2 text-label-lg')}
             >
-              {primaryCtaLabel}
+              {isAuthenticated ? 'Ir para o Painel' : 'Entrar'}
             </Link>
           </div>
         </div>
