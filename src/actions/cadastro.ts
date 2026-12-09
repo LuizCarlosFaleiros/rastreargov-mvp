@@ -5,6 +5,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { consultarCnpjBrasilApi, limparCnpj, validarCnpj } from '@/lib/cnpj';
+import { normalizarTelefoneBrasilE164 } from '@/lib/telefone';
 
 const CadastroSchema = z.object({
   cnpj: z
@@ -20,15 +21,6 @@ const CadastroSchema = z.object({
   senha: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.').max(72),
   whatsapp: z.string().trim().optional(),
 });
-
-function normalizarTelefoneE164(raw?: string): string | null {
-  if (!raw) return null;
-  const digitos = raw.replace(/\D/g, '');
-  if (!digitos) return null;
-  if (digitos.length >= 10 && digitos.length <= 11) return `55${digitos}`;
-  if (digitos.length >= 12 && digitos.length <= 15) return digitos;
-  return null;
-}
 
 function parsePalavras(raw?: string): string[] {
   if (!raw) return [];
@@ -84,14 +76,20 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
     senha,
     whatsapp,
   } = parsed.data;
-  const whatsappDestino = normalizarTelefoneE164(whatsapp);
+
+  const whatsappLimpo = (whatsapp ?? '').replace(/\D/g, '');
+  const whatsappDestino = normalizarTelefoneBrasilE164(whatsapp);
+  if (whatsappLimpo.length > 0 && !whatsappDestino) {
+    redirect(
+      `/cadastro?erro=${encodeURIComponent('Informe um número de WhatsApp real válido com DDD ou deixe o campo em branco.')}`
+    );
+  }
 
   let tenantIdCriado: string | null = null;
   let authUserIdCriado: string | null = null;
   let erroCadastro: string | null = null;
 
   try {
-    // 0. Trava anti-abuso: impede criar múltiplos testes grátis para o mesmo CNPJ
     const { data: cnpjExistente } = await admin
       .from('tenants')
       .select('id')
@@ -124,7 +122,6 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
     const diasTrial = config?.trial_dias_padrao ?? 7;
     const trialAte = new Date(Date.now() + diasTrial * 24 * 60 * 60 * 1000).toISOString();
 
-    // 1. Cria empresa em modo trial vinculada ao CNPJ único
     const { data: tenant, error: errTenant } = await admin
       .from('tenants')
       .insert({
@@ -143,7 +140,6 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
     }
     tenantIdCriado = tenant.id;
 
-    // 2. Cria usuário no Supabase Auth com acesso imediato
     const { data: authData, error: errAuth } = await admin.auth.admin.createUser({
       email,
       password: senha,
@@ -161,7 +157,6 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
     }
     authUserIdCriado = authData.user.id;
 
-    // 3. Vincula usuário como owner da empresa
     const { error: errUsuario } = await admin.from('usuarios').insert({
       auth_user_id: authUserIdCriado,
       tenant_id: tenantIdCriado,
@@ -175,7 +170,6 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
       throw new Error('Não foi possível vincular o usuário à empresa.');
     }
 
-    // 4. Cria o radar inicial já preenchido com UF da empresa e sugestões do CNAE
     await admin.from('perfis_monitoramento').insert({
       tenant_id: tenantIdCriado,
       nome_perfil: 'Radar Principal',
@@ -189,7 +183,6 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
       whatsapp_opt_in_em: whatsappDestino ? new Date().toISOString() : null,
     });
 
-    // 5. Se veio da consulta gratuita na Home, marca o lead como convertido
     await admin
       .from('leads_consulta')
       .update({ convertido: true, atualizado_em: new Date().toISOString() })

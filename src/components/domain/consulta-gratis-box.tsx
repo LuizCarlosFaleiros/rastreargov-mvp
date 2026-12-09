@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { formatarCnpj, limparCnpj } from '@/lib/cnpj';
+import { formatarCnpj, limparCnpj, validarCnpj } from '@/lib/cnpj';
+import { formatarTelefoneInput, normalizarTelefoneBrasilE164 } from '@/lib/telefone';
 import { MaterialIcon } from '@/components/stitch/material-icon';
 
 interface OportunidadeAmostra {
@@ -31,13 +32,6 @@ interface ResultadoConsulta {
   oportunidades: OportunidadeAmostra[];
 }
 
-function formatarWhatsApp(raw: string): string {
-  const d = raw.replace(/\D/g, '').slice(0, 11);
-  if (d.length <= 2) return d;
-  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-}
-
 function formatarMoedaSimples(valor: number | null, sigiloso: boolean): string {
   if (sigiloso || valor === null) return 'Valor sigiloso';
   return Number(valor).toLocaleString('pt-BR', {
@@ -56,6 +50,17 @@ export function ConsultaGratisBox() {
   async function handleConsultar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
+
+    if (!validarCnpj(cnpj)) {
+      setErro('Informe um CNPJ válido com 14 dígitos.');
+      return;
+    }
+
+    if (!normalizarTelefoneBrasilE164(whatsapp)) {
+      setErro('Informe um número de WhatsApp real válido com DDD.');
+      return;
+    }
+
     setCarregando(true);
 
     try {
@@ -125,7 +130,7 @@ export function ConsultaGratisBox() {
             inputMode="tel"
             required
             value={whatsapp}
-            onChange={(e) => setWhatsapp(formatarWhatsApp(e.target.value))}
+            onChange={(e) => setWhatsapp(formatarTelefoneInput(e.target.value))}
             placeholder="(16) 99999-9999"
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
           />

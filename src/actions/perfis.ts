@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireAuthContext } from '@/lib/supabase/auth';
 import { getWhatsAppProvider } from '@/lib/whatsapp/provider';
+import { normalizarTelefoneBrasilE164 } from '@/lib/telefone';
 
 function parseListaTexto(values: FormDataEntryValue[]): string[] {
   return values
@@ -25,15 +26,6 @@ function parseNumeroOpcional(raw: FormDataEntryValue | null): number | null {
   return Number.isFinite(num) && num >= 0 ? num : null;
 }
 
-function normalizarTelefoneE164(raw: FormDataEntryValue | null): string | null {
-  if (!raw) return null;
-  const digitos = String(raw).replace(/\D/g, '');
-  if (!digitos) return null;
-  if (digitos.length >= 10 && digitos.length <= 11) return `55${digitos}`;
-  if (digitos.length >= 12 && digitos.length <= 15) return digitos;
-  return null;
-}
-
 const SalvarPerfilSchema = z.object({
   perfilId: z.string().uuid().optional(),
   nomePerfil: z.string().trim().min(2, 'Informe um nome para o perfil.').max(120),
@@ -45,7 +37,7 @@ const SalvarPerfilSchema = z.object({
   valorMinimo: z.number().nonnegative().nullable(),
   valorMaximo: z.number().nonnegative().nullable(),
   whatsappAtivo: z.boolean(),
-  whatsappDestino: z.string().regex(/^\d{12,15}$/).nullable(),
+  whatsappDestino: z.string().regex(/^\d{12,13}$/).nullable(),
 });
 
 export async function salvarPerfilAction(formData: FormData): Promise<void> {
@@ -64,6 +56,14 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
     .map((c) => c.replace(/\D/g, ''))
     .filter((c) => c.length > 0);
 
+  const telefoneRaw = formData.get('whatsapp_numero') ?? formData.get('whatsapp_destino');
+  const telefoneDigitos = String(telefoneRaw ?? '').replace(/\D/g, '');
+  const telefoneNormalizado = normalizarTelefoneBrasilE164(telefoneRaw);
+
+  if (telefoneDigitos.length > 0 && !telefoneNormalizado) {
+    redirect(`/perfis?erro=${encodeURIComponent('Informe um número de WhatsApp real válido com DDD.')}`);
+  }
+
   const parsed = SalvarPerfilSchema.safeParse({
     perfilId: perfilIdRaw && String(perfilIdRaw).trim() ? String(perfilIdRaw).trim() : undefined,
     nomePerfil: String(formData.get('nome') ?? formData.get('nome_perfil') ?? '').trim(),
@@ -75,9 +75,7 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
     valorMinimo: parseNumeroOpcional(formData.get('valor_minimo')),
     valorMaximo: parseNumeroOpcional(formData.get('valor_maximo')),
     whatsappAtivo: formData.get('whatsapp_ativo') === 'on' || formData.get('whatsapp_ativo') === 'true',
-    whatsappDestino: normalizarTelefoneE164(
-      formData.get('whatsapp_numero') ?? formData.get('whatsapp_destino')
-    ),
+    whatsappDestino: telefoneNormalizado,
   });
 
   if (!parsed.success) {
@@ -87,7 +85,6 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
 
   const supabase = await createClient();
 
-  // Durante o trial válido, não há limite de radares; em planos pagos, aplica o limite do plano
   if (!parsed.data.perfilId) {
     const emTrialValido =
       auth.empresa.statusAssinatura === 'trial' &&
@@ -172,10 +169,10 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
 export async function salvarWhatsAppConfigAction(formData: FormData): Promise<void> {
   const auth = await requireAuthContext();
   const perfilId = String(formData.get('perfil_id') ?? '').trim();
-  const telefone = normalizarTelefoneE164(formData.get('whatsapp_numero'));
+  const telefone = normalizarTelefoneBrasilE164(formData.get('whatsapp_numero'));
 
   if (!telefone) {
-    redirect(`/perfis?erro=${encodeURIComponent('Informe um número de WhatsApp válido com DDD.')}`);
+    redirect(`/perfis?erro=${encodeURIComponent('Informe um número de WhatsApp real válido com DDD.')}`);
   }
 
   const supabase = await createClient();
@@ -200,7 +197,7 @@ export async function salvarWhatsAppConfigAction(formData: FormData): Promise<vo
 
 export async function enviarAlertaTesteWhatsAppAction(formData: FormData): Promise<void> {
   const auth = await requireAuthContext();
-  const telefoneForm = normalizarTelefoneE164(formData.get('whatsapp_numero'));
+  const telefoneForm = normalizarTelefoneBrasilE164(formData.get('whatsapp_numero'));
 
   const supabase = await createClient();
   let destino = telefoneForm;
@@ -217,7 +214,7 @@ export async function enviarAlertaTesteWhatsAppAction(formData: FormData): Promi
   }
 
   if (!destino) {
-    redirect(`/perfis?erro=${encodeURIComponent('Informe e salve um número de WhatsApp antes de testar.')}`);
+    redirect(`/perfis?erro=${encodeURIComponent('Informe e salve um número de WhatsApp válido antes de testar.')}`);
   }
 
   const provider = getWhatsAppProvider();

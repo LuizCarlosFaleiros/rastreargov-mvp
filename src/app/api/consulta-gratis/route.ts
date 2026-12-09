@@ -1,22 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { consultarCnpjBrasilApi, formatarCnpj, limparCnpj, validarCnpj } from '@/lib/cnpj';
-
-function normalizarWhatsAppLead(raw: unknown): string | null {
-  const digitos = String(raw ?? '').replace(/\D/g, '');
-  if (!digitos) return null;
-
-  let local = digitos;
-  if (local.startsWith('55') && (local.length === 12 || local.length === 13)) {
-    local = local.slice(2);
-  }
-
-  if (local.length !== 10 && local.length !== 11) return null;
-  if (/^(\d)\1+$/.test(local)) return null;
-  if (Number(local.slice(0, 2)) < 11) return null;
-
-  return `55${local}`;
-}
+import { normalizarTelefoneBrasilE164 } from '@/lib/telefone';
 
 interface OportunidadePreviewRow {
   id: string;
@@ -36,7 +21,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const cnpj = limparCnpj(String(body.cnpj ?? ''));
-    const whatsapp = normalizarWhatsAppLead(body.whatsapp);
+    const whatsapp = normalizarTelefoneBrasilE164(body.whatsapp);
 
     if (!validarCnpj(cnpj)) {
       return NextResponse.json(
@@ -47,7 +32,7 @@ export async function POST(req: NextRequest) {
 
     if (!whatsapp) {
       return NextResponse.json(
-        { error: 'Informe um número de WhatsApp válido com DDD.' },
+        { error: 'Informe um número de WhatsApp real válido com DDD (ex.: (16) 99999-1234).' },
         { status: 400 }
       );
     }
@@ -61,7 +46,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Consulta em cascata nas 4 bases públicas (com fallback caso o CNPJ seja recém-aberto)
     const dadosReceita = await consultarCnpjBrasilApi(cnpj);
 
     const razaoSocial = dadosReceita?.razaoSocial || `Empresa CNPJ ${formatarCnpj(cnpj)}`;
@@ -125,7 +109,6 @@ export async function POST(req: NextRequest) {
       dataEncerramento: op.data_encerramento,
     }));
 
-    // Registra/atualiza o lead na tabela leads_consulta para acompanhamento no /admin
     const { data: leadExistente } = await admin
       .from('leads_consulta')
       .select('id')
