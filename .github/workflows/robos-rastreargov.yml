@@ -1,0 +1,49 @@
+name: Robôs RastrearGov (PNCP + IA + Alertas)
+
+on:
+  schedule:
+    # Horários em UTC (Brasília = UTC-3):
+    # 10:30 UTC = 07:30 BRT (antes do resumo diário das 08h)
+    # 15:30 UTC = 12:30 BRT (coleta do almoço)
+    # 20:30 UTC = 17:30 BRT (coleta do fim de tarde)
+    - cron: '30 10 * * *'
+    - cron: '30 15 * * *'
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+    # Permite disparar o robô manualmente a qualquer momento pela aba Actions do GitHub
+
+concurrency:
+  group: rastreargov-worker-cycle
+  cancel-in-progress: false
+
+jobs:
+  executar-ciclo:
+    name: Executar Coleta, Matching IA e Alertas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Rodar ciclo completo (PNCP -> IA -> WhatsApp)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MAX_IA_PER_RUN: '10'
+          WHATSAPP_PROVIDER: ${{ secrets.WHATSAPP_PROVIDER }}
+          EVOLUTION_API_URL: ${{ secrets.EVOLUTION_API_URL }}
+          EVOLUTION_API_KEY: ${{ secrets.EVOLUTION_API_KEY }}
+          EVOLUTION_INSTANCE_NAME: ${{ secrets.EVOLUTION_INSTANCE_NAME }}
+        run: npm run worker:cycle
