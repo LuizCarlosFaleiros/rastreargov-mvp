@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cadastrarContaTrialAction } from '@/actions/cadastro';
-import {
-  extrairPalavrasChaveCnae,
-  formatarCnpj,
-  limparCnpj,
-  validarCnpj,
-} from '@/lib/cnpj';
+import { formatarCnpj, limparCnpj, validarCnpj } from '@/lib/cnpj';
 
 function formatarTelefone(raw: string): string {
   const d = raw.replace(/\D/g, '');
@@ -48,39 +43,32 @@ export function CadastroCnpjForm({
 
     setBuscandoCnpj(true);
     try {
-      const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digitos}`);
-      if (!res.ok) {
+      const res = await fetch(`/api/cnpj/${digitos}`);
+      const json = await res.json();
+
+      if (!res.ok || !json.ok || !json.dados) {
         setAvisoCnpj(
-          'Não foi possível consultar o CNPJ automaticamente. Preencha o nome da empresa abaixo.'
+          'CNPJ válido! Não encontramos o preenchimento automático — informe o nome da empresa abaixo para continuar.'
         );
         return;
       }
 
-      const data = (await res.json()) as {
-        razao_social?: string;
-        nome_fantasia?: string;
+      const dados = json.dados as {
+        razaoSocial?: string;
+        nomeFantasia?: string | null;
         uf?: string;
-        cnae_fiscal_descricao?: string;
-        cnaes_secundarios?: Array<{ descricao?: string }>;
+        cnaePrincipalDescricao?: string;
+        palavrasSugeridas?: string[];
       };
 
-      const razao = String(data.razao_social ?? '').trim();
-      const fantasia = String(data.nome_fantasia ?? '').trim();
-      const ufApi = String(data.uf ?? '').trim().toUpperCase();
-      const cnaePrincipal = String(data.cnae_fiscal_descricao ?? '').trim();
-      const cnaesSec = (data.cnaes_secundarios ?? [])
-        .map((c) => String(c.descricao ?? '').trim())
-        .filter(Boolean)
-        .slice(0, 4);
+      if (dados.razaoSocial) setRazaoSocial(dados.razaoSocial);
+      if (dados.nomeFantasia) setNomeFantasia(dados.nomeFantasia);
+      if (dados.uf && /^[A-Z]{2}$/.test(dados.uf)) setUf(dados.uf);
+      if (dados.cnaePrincipalDescricao) setCnaeDescricao(dados.cnaePrincipalDescricao);
 
-      if (razao) setRazaoSocial(razao);
-      if (fantasia) setNomeFantasia(fantasia);
-      if (/^[A-Z]{2}$/.test(ufApi)) setUf(ufApi);
-      if (cnaePrincipal) setCnaeDescricao(cnaePrincipal);
-
-      const termos = extrairPalavrasChaveCnae([cnaePrincipal, ...cnaesSec].filter(Boolean));
-      if (termos.length > 0) {
-        setPalavrasSugeridas((atual) => (atual.trim() ? atual : termos.join(', ')));
+      if (dados.palavrasSugeridas && dados.palavrasSugeridas.length > 0) {
+        const sugeridas = dados.palavrasSugeridas.join(', ');
+        setPalavrasSugeridas((atual) => (atual.trim() ? atual : sugeridas));
       }
     } catch {
       setAvisoCnpj(

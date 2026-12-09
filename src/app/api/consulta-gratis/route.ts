@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
-import { consultarCnpjBrasilApi, limparCnpj, validarCnpj } from '@/lib/cnpj';
+import { consultarCnpjBrasilApi, formatarCnpj, limparCnpj, validarCnpj } from '@/lib/cnpj';
 
 function normalizarWhatsAppLead(raw: unknown): string | null {
   const digitos = String(raw ?? '').replace(/\D/g, '');
@@ -61,19 +61,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Consulta em cascata nas 4 bases públicas (com fallback caso o CNPJ seja recém-aberto)
     const dadosReceita = await consultarCnpjBrasilApi(cnpj);
-    if (!dadosReceita || !dadosReceita.razaoSocial) {
-      return NextResponse.json(
-        { error: 'Não encontramos esse CNPJ na base da Receita. Confira os números e tente novamente.' },
-        { status: 404 }
-      );
-    }
+
+    const razaoSocial = dadosReceita?.razaoSocial || `Empresa CNPJ ${formatarCnpj(cnpj)}`;
+    const nomeFantasia = dadosReceita?.nomeFantasia || null;
+    const ufEmpresa = dadosReceita?.uf || '';
+    const municipioEmpresa = dadosReceita?.municipio || '';
+    const cnaeDescricao = dadosReceita?.cnaePrincipalDescricao || '';
+    const palavras = (dadosReceita?.palavrasSugeridas ?? []).slice(0, 6);
 
     const admin = createAdminClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const palavras = dadosReceita.palavrasSugeridas.slice(0, 6);
     const agoraIso = new Date().toISOString();
 
     const buscarOportunidades = async (filtrarUf: boolean) => {
@@ -87,8 +88,8 @@ export async function POST(req: NextRequest) {
         .order('coletado_em', { ascending: false })
         .limit(3);
 
-      if (filtrarUf && dadosReceita.uf) {
-        query = query.eq('uf', dadosReceita.uf);
+      if (filtrarUf && ufEmpresa) {
+        query = query.eq('uf', ufEmpresa);
       }
 
       if (palavras.length > 0) {
@@ -101,11 +102,10 @@ export async function POST(req: NextRequest) {
       return query;
     };
 
-    // 1. Tenta primeiro no estado da empresa; se não houver, busca em todo o Brasil
-    let abrangencia: 'estado' | 'brasil' = 'estado';
-    let busca = await buscarOportunidades(true);
+    let abrangencia: 'estado' | 'brasil' = ufEmpresa ? 'estado' : 'brasil';
+    let busca = await buscarOportunidades(Boolean(ufEmpresa));
 
-    if ((busca.count ?? 0) === 0) {
+    if ((busca.count ?? 0) === 0 && ufEmpresa) {
       abrangencia = 'brasil';
       busca = await buscarOportunidades(false);
     }
@@ -125,10 +125,10 @@ export async function POST(req: NextRequest) {
       dataEncerramento: op.data_encerramento,
     }));
 
-    // 2. Registra/atualiza o lead na tabela leads_consulta para acompanhamento no /admin
+    // Registra/atualiza o lead na tabela leads_consulta para acompanhamento no /admin
     const { data: leadExistente } = await admin
       .from('leads_consulta')
-      .select('id, convertido')
+      .select('id')
       .eq('cnpj', cnpj)
       .maybeSingle();
 
@@ -137,11 +137,11 @@ export async function POST(req: NextRequest) {
         .from('leads_consulta')
         .update({
           whatsapp,
-          razao_social: dadosReceita.razaoSocial,
-          nome_fantasia: dadosReceita.nomeFantasia,
-          uf: dadosReceita.uf,
-          municipio: dadosReceita.municipio || null,
-          cnae_principal: dadosReceita.cnaePrincipalDescricao || null,
+          razao_social: razaoSocial,
+          nome_fantasia: nomeFantasia,
+          uf: ufEmpresa || null,
+          municipio: municipioEmpresa || null,
+          cnae_principal: cnaeDescricao || null,
           palavras_chave: palavras,
           total_encontrado: totalEncontrado,
           atualizado_em: agoraIso,
@@ -151,11 +151,11 @@ export async function POST(req: NextRequest) {
       await admin.from('leads_consulta').insert({
         cnpj,
         whatsapp,
-        razao_social: dadosReceita.razaoSocial,
-        nome_fantasia: dadosReceita.nomeFantasia,
-        uf: dadosReceita.uf,
-        municipio: dadosReceita.municipio || null,
-        cnae_principal: dadosReceita.cnaePrincipalDescricao || null,
+        razao_social: razaoSocial,
+        nome_fantasia: nomeFantasia,
+        uf: ufEmpresa || null,
+        municipio: municipioEmpresa || null,
+        cnae_principal: cnaeDescricao || null,
         palavras_chave: palavras,
         total_encontrado: totalEncontrado,
         convertido: false,
@@ -167,11 +167,11 @@ export async function POST(req: NextRequest) {
       abrangencia,
       empresa: {
         cnpj,
-        razaoSocial: dadosReceita.razaoSocial,
-        nomeFantasia: dadosReceita.nomeFantasia,
-        uf: dadosReceita.uf,
-        municipio: dadosReceita.municipio,
-        cnaeDescricao: dadosReceita.cnaePrincipalDescricao,
+        razaoSocial,
+        nomeFantasia,
+        uf: ufEmpresa || 'BR',
+        municipio: municipioEmpresa,
+        cnaeDescricao,
         palavrasSugeridas: palavras,
       },
       totalEncontrado,
