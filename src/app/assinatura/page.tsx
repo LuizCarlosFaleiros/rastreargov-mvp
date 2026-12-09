@@ -2,10 +2,16 @@ import Link from 'next/link';
 import { requireAuthContext } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
 import { formatarMoedaBRL } from '@/lib/format';
+import { iniciarCheckoutAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AssinaturaPage() {
+export default async function AssinaturaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pagamento?: string }>;
+}) {
+  const { pagamento } = await searchParams;
   const auth = await requireAuthContext();
   const supabase = await createClient();
 
@@ -38,53 +44,73 @@ export default async function AssinaturaPage() {
           </Link>
         </div>
 
+        {pagamento === 'sucesso' && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <strong>Pagamento recebido!</strong> Assim que o Mercado Pago confirmar a transação, seu acesso será liberado automaticamente em instantes.
+          </div>
+        )}
+
+        {pagamento === 'pendente' && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <strong>Pagamento pendente.</strong> Se você gerou Pix ou Boleto, o acesso será liberado automaticamente assim que o pagamento for compensado.
+          </div>
+        )}
+
+        {pagamento === 'erro' && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <strong>Não foi possível iniciar o pagamento.</strong> Tente novamente ou entre em contato com o suporte.
+          </div>
+        )}
+
         <div className="grid gap-6 md:grid-cols-3">
-          {(planos ?? []).map((plano) => {
-            const isAtual = auth.empresa.plano === plano.slug && auth.empresa.statusAssinatura === 'ativa';
-            return (
-              <div
-                key={plano.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-              >
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">{plano.nome}</h2>
-                  <p className="mt-1 text-sm text-slate-600">{plano.descricao}</p>
+          {(planos ?? []).map((plano) => (
+            <div
+              key={plano.id}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">{plano.nome}</h2>
+                <p className="mt-1 text-sm text-slate-600">{plano.descricao}</p>
 
-                  <div className="mt-5 flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold text-slate-900">
-                      {formatarMoedaBRL(Number(plano.preco_mensal))}
-                    </span>
-                    <span className="text-sm text-slate-500">/mês</span>
-                  </div>
-
-                  <ul className="mt-5 space-y-2 text-sm text-slate-700">
-                    <li>• Até {plano.limite_perfis} radares/perfis ativos</li>
-                    <li>• Acesso completo a municípios, órgãos e editais</li>
-                    <li>• Resumo estratégico com IA e alertas no WhatsApp</li>
-                  </ul>
+                <div className="mt-5 flex items-baseline gap-1">
+                  <span className="text-3xl font-extrabold text-slate-900">
+                    {formatarMoedaBRL(Number(plano.preco_mensal), false)}
+                  </span>
+                  <span className="text-sm text-slate-500">/mês</span>
                 </div>
 
-                <div className="mt-6">
-                  {isAtual ? (
-                    <span className="block w-full rounded-lg bg-emerald-100 py-2.5 text-center text-sm font-semibold text-emerald-800">
-                      Plano atual ativo
-                    </span>
-                  ) : (
-                    <a
-                      href={`https://wa.me/5516993438033?text=${encodeURIComponent(
-                        `Olá! Quero ativar o plano ${plano.nome} do RastrearGov para a empresa ${auth.empresa.razaoSocial}.`
-                      )}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block w-full rounded-lg bg-blue-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-blue-800"
-                    >
-                      Assinar {plano.nome}
-                    </a>
-                  )}
-                </div>
+                <ul className="mt-5 space-y-2 text-sm text-slate-700">
+                  <li>• Até {plano.limite_perfis} radares/perfis ativos</li>
+                  <li>• Acesso completo a municípios, órgãos e editais</li>
+                  <li>• Resumo estratégico com IA e alertas no WhatsApp</li>
+                </ul>
               </div>
-            );
-          })}
+
+              <div className="mt-6 space-y-2.5">
+                <form action={iniciarCheckoutAction}>
+                  <input type="hidden" name="slug" value={plano.slug} />
+                  <input type="hidden" name="modalidade" value="avulso" />
+                  <button
+                    type="submit"
+                    className="w-full cursor-pointer rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                  >
+                    Pagar com Pix / Boleto (30 dias)
+                  </button>
+                </form>
+
+                <form action={iniciarCheckoutAction}>
+                  <input type="hidden" name="slug" value={plano.slug} />
+                  <input type="hidden" name="modalidade" value="recorrente" />
+                  <button
+                    type="submit"
+                    className="w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    Ou assinar no cartão (renovação automática)
+                  </button>
+                </form>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </main>
