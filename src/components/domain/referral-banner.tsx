@@ -13,7 +13,7 @@ export function ReferralBanner({ referralUrl, empresaNome, compact = false }: Re
   const [copiado, setCopiado] = useState(false);
 
   const mensagemWhatsApp = encodeURIComponent(
-    `Olá! Estou usando o *RastrearGov* na *${empresaNome}* para monitorar licitações e dispensas no PNCP com resumo por IA e alertas no WhatsApp. Dá para testar grátis usando o CNPJ da sua empresa:\n${referralUrl}`
+    `Olá! Estou usando o *RastrearGov* na *${empresaNome}* para acompanhar licitações e dispensas no PNCP com resumo por IA e alertas no WhatsApp. Dá para consultar o CNPJ gratuitamente por aqui:\n${referralUrl}`
   );
   const whatsappHref = `https://wa.me/?text=${mensagemWhatsApp}`;
 
@@ -29,18 +29,17 @@ export function ReferralBanner({ referralUrl, empresaNome, compact = false }: Re
 
   if (compact) {
     return (
-      <section className="rounded-2xl border border-blue-200 bg-linear-to-r from-blue-50 via-white to-emerald-50/70 p-6">
+      <section className="rounded-2xl border border-blue-200 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-slate-50 p-6">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white">
-            <MaterialIcon name="redeem" className="text-[20px]" />
+            <MaterialIcon name="handshake" className="text-[20px]" />
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Indique o RastrearGov e ganhe benefícios
+              Tem um amigo empresário que vende ou pretende vender para o governo?
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Compartilhe seu link exclusivo com fornecedores e parceiros. A cada empresa indicada que ativar um plano, você ganha{' '}
-              <strong className="text-slate-800">+15 dias grátis ou desconto na renovação</strong>.
+              Compartilhe o <strong>RastrearGov</strong> com parceiros e fornecedores. Eles podem consultar o CNPJ gratuitamente e receber oportunidades abertas direto no WhatsApp.
             </p>
           </div>
         </div>
@@ -58,10 +57,10 @@ export function ReferralBanner({ referralUrl, empresaNome, compact = false }: Re
           <button
             type="button"
             onClick={handleCopiar}
-            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-blue-50"
           >
             <MaterialIcon name={copiado ? 'check' : 'content_copy'} className="text-[16px]" />
-            <span>{copiado ? 'Link copiado!' : 'Copiar link de indicação'}</span>
+            <span>{copiado ? 'Link copiado!' : 'Copiar link de convite'}</span>
           </button>
         </div>
       </section>
@@ -70,24 +69,19 @@ export function ReferralBanner({ referralUrl, empresaNome, compact = false }: Re
 
   return (
     <section
-      aria-label="Programa de indicação"
-      className="flex flex-col justify-between gap-3 rounded-xl border border-blue-200 bg-linear-to-r from-blue-50 via-white to-emerald-50/70 px-4 py-3.5 shadow-xs lg:flex-row lg:items-center"
+      aria-label="Indique o RastrearGov"
+      className="mb-4 flex flex-col justify-between gap-3 rounded-xl border border-blue-200/90 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-slate-50 px-4 py-3 shadow-xs lg:flex-row lg:items-center"
     >
       <div className="flex items-start gap-3 sm:items-center">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white">
-          <MaterialIcon name="redeem" className="text-[20px]" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white">
+          <MaterialIcon name="handshake" className="text-[18px]" />
         </div>
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-bold text-slate-900">
-              Conhece outra empresa que vende para o governo?
-            </h2>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-              Indique e ganhe +15 dias
-            </span>
-          </div>
+          <h2 className="text-xs font-bold text-slate-900 sm:text-sm">
+            Tem um amigo empresário que vende ou pretende vender para o governo?
+          </h2>
           <p className="mt-0.5 text-xs text-slate-600">
-            Compartilhe seu link exclusivo. Quando uma empresa indicada ativar um plano, sua conta ganha 15 dias extras grátis.
+            Indique o RastrearGov para parceiros e fornecedores — eles podem consultar o CNPJ grátis e acompanhar editais pelo WhatsApp.
           </p>
         </div>
       </div>
@@ -97,17 +91,17 @@ export function ReferralBanner({ referralUrl, empresaNome, compact = false }: Re
           href={whatsappHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
         >
-          <MaterialIcon name="share" className="text-[16px]" />
+          <MaterialIcon name="share" className="text-[15px]" />
           <span>Indicar no WhatsApp</span>
         </a>
         <button
           type="button"
           onClick={handleCopiar}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-blue-50"
         >
-          <MaterialIcon name={copiado ? 'check' : 'content_copy'} className="text-[16px]" />
+          <MaterialIcon name={copiado ? 'check' : 'content_copy'} className="text-[15px]" />
           <span>{copiado ? 'Link copiado!' : 'Copiar link'}</span>
         </button>
       </div>

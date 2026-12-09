@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/stitch/app-shell';
+import { ReferralBanner } from '@/components/domain/referral-banner';
 import type { AuthContext } from '@/lib/supabase/auth';
 import {
   DEFAULT_NAV_ITEMS,
@@ -50,6 +51,15 @@ export function DashboardShell({ auth, activeKey, children }: DashboardShellProp
     badgeClass = 'bg-red-50 text-red-700 border-red-200';
   }
 
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov-mvp.vercel.app').replace(
+    /\/$/,
+    ''
+  );
+  const refCodigo = auth.empresa.cnpj
+    ? auth.empresa.cnpj.replace(/\D/g, '')
+    : auth.tenantId.slice(0, 8);
+  const referralUrl = `${appBaseUrl}/cadastro?ref=${refCodigo}`;
+
   return (
     <AppShell
       navItems={DEFAULT_NAV_ITEMS}
@@ -58,8 +68,8 @@ export function DashboardShell({ auth, activeKey, children }: DashboardShellProp
       homeHref="/dashboard"
       logoutAction={logoutAction}
     >
-      {/* Barra institucional persistente: Empresa, CNPJ, Usuário e Status */}
-      <div className="mb-4 flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      {/* 1. Barra institucional persistente: Empresa, CNPJ, Usuário e Status */}
+      <div className="mb-3 flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="truncate text-sm font-semibold text-slate-900">{nomeEmpresa}</span>
@@ -106,6 +116,11 @@ export function DashboardShell({ auth, activeKey, children }: DashboardShellProp
           )}
         </div>
       </div>
+
+      {/* 2. Barra fixa de indicação logo abaixo dos dados do perfil */}
+      {!auth.acessoBloqueado ? (
+        <ReferralBanner referralUrl={referralUrl} empresaNome={nomeEmpresa} />
+      ) : null}
 
       {children}
     </AppShell>

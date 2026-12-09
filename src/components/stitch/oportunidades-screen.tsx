@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Form from "next/form";
 import Link from "next/link";
 import { AutoSubmitSelect } from "./auto-submit-select";
@@ -48,8 +47,6 @@ export interface OportunidadesScreenProps {
   lastSyncLabel?: string;
   configureProfilesHref: string;
   kpis: KpiItem[];
-  /** Bloco opcional exibido logo abaixo dos KPIs (ex.: card de indicação). */
-  referralSlot?: ReactNode;
   filters: OpportunityFilters;
   funnelTabs: FunnelTab[];
   activeFunnelKey: string;
@@ -68,7 +65,6 @@ export function OportunidadesScreen({
   lastSyncLabel,
   configureProfilesHref,
   kpis,
-  referralSlot,
   filters,
   funnelTabs,
   activeFunnelKey,
@@ -116,9 +112,6 @@ export function OportunidadesScreen({
           ))}
         </section>
       ) : null}
-
-      {/* Card de indicação em destaque logo abaixo dos KPIs */}
-      {referralSlot}
 
       {/* Barra de filtros + abas do funil */}
       <section

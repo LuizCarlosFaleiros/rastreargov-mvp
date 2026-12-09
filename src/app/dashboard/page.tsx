@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { DashboardShell } from '@/components/domain/dashboard-shell';
-import { ReferralBanner } from '@/components/domain/referral-banner';
 import {
   OportunidadesScreen,
   type FunnelTab,
@@ -268,16 +267,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     ? formatarDataHoraBR(ultimaColeta.coletado_em)
     : 'Aguardando primeira coleta';
 
-  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov-mvp.vercel.app').replace(
-    /\/$/,
-    ''
-  );
-  const refCodigo = auth.empresa.cnpj
-    ? auth.empresa.cnpj.replace(/\D/g, '')
-    : auth.tenantId.slice(0, 8);
-  const referralUrl = `${appBaseUrl}/cadastro?ref=${refCodigo}`;
-  const nomeEmpresa = auth.empresa.nomeFantasia || auth.empresa.razaoSocial;
-
   return (
     <DashboardShell auth={auth} activeKey="oportunidades">
       {sucesso ? (
@@ -327,11 +316,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         lastSyncLabel={lastSyncLabel}
         configureProfilesHref="/perfis"
         kpis={kpis}
-        referralSlot={
-          !bloqueado ? (
-            <ReferralBanner referralUrl={referralUrl} empresaNome={nomeEmpresa} />
-          ) : null
-        }
         filters={{
           action: '/dashboard',
           values: {

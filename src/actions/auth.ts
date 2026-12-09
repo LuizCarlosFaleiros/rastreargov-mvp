@@ -37,6 +37,17 @@ async function getAppOrigin(): Promise<string> {
   return (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 }
 
+function traduzirErroEnvioEmail(error: { message?: string; status?: number }, padrao: string): string {
+  const raw = (error.message || '').toLowerCase();
+  if (raw.includes('rate limit') || raw.includes('too many') || error.status === 429) {
+    return 'Limite temporário de envio atingido (o servidor gratuito do Supabase permite até 2 e-mails por hora). Aguarde alguns minutos e tente novamente.';
+  }
+  if (raw.includes('redirect')) {
+    return 'URL de retorno não autorizada no Supabase (verifique Redirect URLs em Authentication).';
+  }
+  return padrao;
+}
+
 export async function loginComSenhaAction(formData: FormData): Promise<void> {
   const parsed = LoginPasswordSchema.safeParse({
     email: formData.get('email'),
@@ -81,7 +92,11 @@ export async function loginMagicLinkAction(formData: FormData): Promise<void> {
   });
 
   if (error) {
-    redirect(`/login?erro=${encodeURIComponent('Não foi possível enviar o link agora. Tente novamente.')}`);
+    const msg = traduzirErroEnvioEmail(
+      error,
+      'Não foi possível enviar o link agora. Tente novamente em instantes.'
+    );
+    redirect(`/login?erro=${encodeURIComponent(msg)}`);
   }
 
   redirect(`/login?sucesso=${encodeURIComponent('Link de acesso enviado! Verifique sua caixa de entrada.')}`);
@@ -105,9 +120,11 @@ export async function solicitarRecuperacaoSenhaAction(formData: FormData): Promi
   });
 
   if (error) {
-    redirect(
-      `/esqueci-senha?erro=${encodeURIComponent('Não foi possível enviar o e-mail de recuperação agora. Tente novamente em instantes.')}`
+    const msg = traduzirErroEnvioEmail(
+      error,
+      'Não foi possível enviar o e-mail de recuperação agora. Tente novamente em instantes.'
     );
+    redirect(`/esqueci-senha?erro=${encodeURIComponent(msg)}`);
   }
 
   redirect(
