@@ -7,11 +7,17 @@ import {
   type OportunidadeCandidata,
 } from './ai-summarizer';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+  .trim()
+  .replace(/^["']|["']$/g, '');
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '')
+  .trim()
+  .replace(/^["']|["']$/g, '');
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  throw new Error('Variáveis NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY ausentes no .env.local.');
+if (!SUPABASE_URL.startsWith('https://') || !SUPABASE_SERVICE_ROLE_KEY) {
+  throw new Error(
+    'Secret NEXT_PUBLIC_SUPABASE_URL inválido (deve começar com https://...supabase.co) ou SUPABASE_SERVICE_ROLE_KEY ausente.'
+  );
 }
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -79,8 +85,6 @@ async function main() {
 
   for (const perfil of perfisElegiveis) {
     console.log(`\n[MATCHING] Perfil: "${perfil.nome_perfil}" (${perfil.tenant?.razao_social})`);
-
-    // 1. Pré-filtro SQL em português (custo zero de IA)
     const { data: candidatas, error: errRpc } = await supabase.rpc('buscar_oportunidades_candidatas', {
       p_perfil_id: perfil.id,
       p_limite: LIMITE_IA_POR_PERFIL,
@@ -94,7 +98,6 @@ async function main() {
     const lista = (candidatas ?? []) as OportunidadeCandidata[];
     console.log(`  → Pré-filtro SQL encontrou ${lista.length} candidata(s) inédita(s).`);
 
-    // 2. Resumo blindado com IA + validação Zod
     for (const op of lista) {
       try {
         const resumo = await resumirOportunidadeComIA(op, {
@@ -129,7 +132,7 @@ async function main() {
         console.error(`  ✖ Falha ao resumir oportunidade ${op.id}:`, (err as Error).message);
       }
 
-      await sleep(700); // Respeita rate-limit da API Gemini
+      await sleep(700);
     }
   }
 

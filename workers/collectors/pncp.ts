@@ -9,11 +9,17 @@ import {
   type OportunidadeNormalizada,
 } from '../../src/lib/schemas/oportunidade';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+  .trim()
+  .replace(/^["']|["']$/g, '');
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '')
+  .trim()
+  .replace(/^["']|["']$/g, '');
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  throw new Error('Variáveis NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY ausentes no .env.local.');
+if (!SUPABASE_URL.startsWith('https://') || !SUPABASE_SERVICE_ROLE_KEY) {
+  throw new Error(
+    'Secret NEXT_PUBLIC_SUPABASE_URL inválido (deve começar com https://...supabase.co) ou SUPABASE_SERVICE_ROLE_KEY ausente.'
+  );
 }
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -69,12 +75,11 @@ async function fetchComRetry(url: string, tentativas = 3): Promise<Response> {
           Accept: 'application/json',
           'User-Agent': 'RastrearGov-Collector/1.0',
         },
-        signal: AbortSignal.timeout(45000), // API de consulta do PNCP costuma levar 15-35s
+        signal: AbortSignal.timeout(45000),
       });
 
       if (res.ok || res.status === 204) return res;
 
-      // Retry apenas em rate-limit (429) ou erro temporário do servidor (5xx)
       if (res.status === 429 || res.status >= 500) {
         const espera = Math.pow(2, i) * 1000;
         console.warn(`[PNCP] HTTP ${res.status}. Tentativa ${i}/${tentativas}. Aguardando ${espera}ms...`);
@@ -101,7 +106,7 @@ async function coletarModalidade(params: {
   dataInicial: string;
   dataFinal: string;
   codigoModalidade: number;
-  uf?: string; // undefined = busca nacional (todo o Brasil)
+  uf?: string;
   maxPaginas?: number;
 }): Promise<number> {
   const { dataInicial, dataFinal, codigoModalidade, uf, maxPaginas = 3 } = params;
@@ -113,7 +118,7 @@ async function coletarModalidade(params: {
       dataFinal,
       codigoModalidadeContratacao: String(codigoModalidade),
       pagina: String(pagina),
-      tamanhoPagina: '20', // Lote mais leve para resposta mais rápida no PNCP
+      tamanhoPagina: '20',
     });
 
     if (uf) query.set('uf', uf.toUpperCase());
@@ -121,7 +126,7 @@ async function coletarModalidade(params: {
     const url = `${PNCP_BASE_URL}?${query.toString()}`;
     const res = await fetchComRetry(url);
 
-    if (res.status === 204) break; // Sem mais resultados
+    if (res.status === 204) break;
 
     const json = (await res.json()) as { data?: unknown[]; totalPaginas?: number };
     const itensBrutos = Array.isArray(json.data) ? json.data : [];
@@ -132,7 +137,7 @@ async function coletarModalidade(params: {
 
     for (const raw of itensBrutos) {
       const parsed = PncpContratacaoSchema.safeParse(raw);
-      if (!parsed.success) continue; // Descarta registros malformados sem derrubar o lote
+      if (!parsed.success) continue;
 
       const item = parsed.data;
       const cnpjLimpo = limparCnpj(item.orgaoEntidade.cnpj);
@@ -182,7 +187,7 @@ async function coletarModalidade(params: {
     const totalPaginas = json.totalPaginas ?? pagina;
     if (pagina >= totalPaginas) break;
 
-    await sleep(600); // Respeita a API pública entre páginas
+    await sleep(600);
   }
 
   return totalSalvos;
@@ -191,11 +196,11 @@ async function coletarModalidade(params: {
 async function main() {
   const hoje = new Date();
   const inicio = new Date();
-  inicio.setDate(hoje.getDate() - 1); // Janela de 1 dia para coleta rápida e focada
+  inicio.setDate(hoje.getDate() - 1);
 
   const dataInicial = formatarDataPncp(inicio);
   const dataFinal = formatarDataPncp(hoje);
-  const ufAlvo = process.env.PNCP_UF || 'SP'; // Defina PNCP_UF="" para coletar o Brasil inteiro
+  const ufAlvo = process.env.PNCP_UF || 'SP';
 
   console.log(`[PNCP] Iniciando coleta (${dataInicial} a ${dataFinal}) | UF: ${ufAlvo || 'NACIONAL'}`);
 
@@ -207,7 +212,7 @@ async function main() {
         dataFinal,
         codigoModalidade: mod.codigo,
         uf: ufAlvo || undefined,
-        maxPaginas: 3, // Até 60 registros por modalidade no teste inicial
+        maxPaginas: 3,
       });
       console.log(`  ✔ ${mod.nome}: ${qtd} oportunidades processadas.`);
       grandTotal += qtd;

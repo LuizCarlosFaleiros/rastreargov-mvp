@@ -6,14 +6,20 @@ import { getWhatsAppProvider } from '../../src/lib/whatsapp/provider';
 import { formatarDataHoraBR, formatarMoedaBRL } from '../../src/lib/format';
 import type { ResumoIA } from '../../src/lib/schemas/oportunidade';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+  .trim()
+  .replace(/^["']|["']$/g, '');
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '')
+  .trim()
+  .replace(/^["']|["']$/g, '');
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov.vercel.app').replace(/\/$/, '');
 const SCORE_MINIMO = Number(process.env.ALERT_MIN_SCORE || 70);
 const LIMITE_ENVIOS_POR_CICLO = Number(process.env.MAX_ALERTS_PER_RUN || 10);
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  throw new Error('Variáveis NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY ausentes.');
+if (!SUPABASE_URL.startsWith('https://') || !SUPABASE_SERVICE_ROLE_KEY) {
+  throw new Error(
+    'Secret NEXT_PUBLIC_SUPABASE_URL inválido (deve começar com https://...supabase.co) ou SUPABASE_SERVICE_ROLE_KEY ausente.'
+  );
 }
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -148,7 +154,6 @@ async function main() {
     return;
   }
 
-  // Evita reenvio consultando matches já enviados
   const matchIds = candidatos.map((c) => c.id);
   const { data: jaEnviados, error: errLog } = await supabase
     .from('notificacoes_log')
@@ -208,7 +213,7 @@ async function main() {
       console.error(`  ✖ Falha no envio para +${destino}: ${envio.erro}`);
     }
 
-    await sleep(1500); // Intervalo seguro entre disparos
+    await sleep(1500);
   }
 
   console.log(`\n[ALERTAS] Etapa concluída. Total enviados neste ciclo: ${totalEnviados}`);

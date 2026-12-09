@@ -10,7 +10,6 @@ on:
     - cron: '30 15 * * *'
     - cron: '30 20 * * *'
   workflow_dispatch:
-    # Permite disparar o robô manualmente a qualquer momento pela aba Actions do GitHub
 
 concurrency:
   group: rastreargov-worker-cycle
@@ -26,10 +25,10 @@ jobs:
       - name: Baixar código do repositório
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js 20
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Instalar dependências
