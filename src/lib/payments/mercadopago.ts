@@ -1,25 +1,73 @@
+import { createClient as createAdminClient } from '@supabase/supabase-js';
+
 const MP_API_BASE = 'https://api.mercadopago.com';
+
+export type CicloMeses = 1 | 3 | 6 | 12;
 
 export interface PlanoCheckout {
   codigo: string;
   nome: string;
   valorMensal: number;
+  cicloMeses: CicloMeses;
+  descontoPercentual: number;
 }
 
-function getAccessToken(): string {
-  const token = process.env.MERCADOPAGO_ACCESS_TOKEN;
-  if (!token) {
-    throw new Error('Variável MERCADOPAGO_ACCESS_TOKEN não configurada.');
+export function calcularPrecoCiclo(
+  valorMensal: number,
+  cicloMeses: CicloMeses,
+  descontoPercentual: number
+): { valorMensalEquivalente: number; valorTotal: number } {
+  const fator = Math.max(0, 100 - descontoPercentual) / 100;
+  const valorMensalEquivalente = Number((valorMensal * fator).toFixed(2));
+  const valorTotal = Number((valorMensalEquivalente * cicloMeses).toFixed(2));
+  return { valorMensalEquivalente, valorTotal };
+}
+
+async function getAccessToken(): Promise<string> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (supabaseUrl && serviceKey) {
+    try {
+      const admin = createAdminClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data } = await admin
+        .from('configuracoes_sistema')
+        .select('gateway_ativo, gateway_api_key')
+        .eq('id', 1)
+        .maybeSingle();
+
+      if (data?.gateway_api_key && String(data.gateway_api_key).trim()) {
+        return String(data.gateway_api_key).trim();
+      }
+    } catch {
+      // Segue para fallback de variável de ambiente
+    }
   }
-  return token;
+
+  const tokenEnv = process.env.MERCADOPAGO_ACCESS_TOKEN;
+  if (!tokenEnv) {
+    throw new Error(
+      'Token do Mercado Pago não configurado. Cadastre no painel /admin ou em MERCADOPAGO_ACCESS_TOKEN.'
+    );
+  }
+  return tokenEnv;
 }
 
 function getAppUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov-mvp.vercel.app').replace(/\/$/, '');
 }
 
+function rotuloCiclo(cicloMeses: CicloMeses): string {
+  if (cicloMeses === 3) return 'Trimestral (90 dias)';
+  if (cicloMeses === 6) return 'Semestral (180 dias)';
+  if (cicloMeses === 12) return 'Anual (365 dias)';
+  return 'Mensal (30 dias)';
+}
+
 /**
- * Modelo 1: Pagamento mensal avulso (30 dias) via Checkout Pro (Pix, Boleto ou Cartão)
+ * Modelo 1: Pagamento avulso via Checkout Pro (Pix, Boleto ou Cartão)
  */
 export async function criarCheckoutMensalMP(params: {
   tenantId: string;
@@ -28,27 +76,33 @@ export async function criarCheckoutMensalMP(params: {
 }): Promise<{ checkoutUrl: string; preferenceId: string }> {
   const { plano } = params;
   const appUrl = getAppUrl();
+  const token = await getAccessToken();
+  const { valorTotal } = calcularPrecoCiclo(
+    plano.valorMensal,
+    plano.cicloMeses,
+    plano.descontoPercentual
+  );
 
   const res = await fetch(`${MP_API_BASE}/checkout/preferences`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${getAccessToken()}`,
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
       items: [
         {
-          id: plano.codigo,
-          title: `RastrearGov ${plano.nome} — Acesso 30 dias`,
+          id: `${plano.codigo}_${plano.cicloMeses}m`,
+          title: `RastrearGov ${plano.nome} — ${rotuloCiclo(plano.cicloMeses)}`,
           quantity: 1,
           currency_id: 'BRL',
-          unit_price: Number(plano.valorMensal),
+          unit_price: valorTotal,
         },
       ],
       payer: {
         email: params.email,
       },
-      external_reference: `${params.tenantId}|${plano.codigo}|avulso`,
+      external_reference: `${params.tenantId}|${plano.codigo}|avulso|${plano.cicloMeses}`,
       notification_url: `${appUrl}/api/webhooks/mercadopago`,
       back_urls: {
         success: `${appUrl}/assinatura?pagamento=sucesso`,
@@ -69,7 +123,7 @@ export async function criarCheckoutMensalMP(params: {
 }
 
 /**
- * Modelo 2: Assinatura mensal recorrente automática no cartão (/preapproval)
+ * Modelo 2: Assinatura recorrente automática no cartão (/preapproval)
  */
 export async function criarAssinaturaRecorrenteMP(params: {
   tenantId: string;
@@ -78,21 +132,27 @@ export async function criarAssinaturaRecorrenteMP(params: {
 }): Promise<{ checkoutUrl: string; subscriptionId: string }> {
   const { plano } = params;
   const appUrl = getAppUrl();
+  const token = await getAccessToken();
+  const { valorTotal } = calcularPrecoCiclo(
+    plano.valorMensal,
+    plano.cicloMeses,
+    plano.descontoPercentual
+  );
 
   const res = await fetch(`${MP_API_BASE}/preapproval`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${getAccessToken()}`,
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      reason: `RastrearGov ${plano.nome} (Assinatura Mensal)`,
+      reason: `RastrearGov ${plano.nome} (${rotuloCiclo(plano.cicloMeses)})`,
       payer_email: params.email,
-      external_reference: `${params.tenantId}|${plano.codigo}|recorrente`,
+      external_reference: `${params.tenantId}|${plano.codigo}|recorrente|${plano.cicloMeses}`,
       auto_recurring: {
-        frequency: 1,
+        frequency: plano.cicloMeses,
         frequency_type: 'months',
-        transaction_amount: Number(plano.valorMensal),
+        transaction_amount: valorTotal,
         currency_id: 'BRL',
       },
       back_url: `${appUrl}/assinatura?pagamento=sucesso`,
@@ -110,8 +170,9 @@ export async function criarAssinaturaRecorrenteMP(params: {
 }
 
 export async function buscarPagamentoMP(paymentId: string) {
+  const token = await getAccessToken();
   const res = await fetch(`${MP_API_BASE}/v1/payments/${paymentId}`, {
-    headers: { Authorization: `Bearer ${getAccessToken()}` },
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!res.ok) throw new Error(`Falha ao consultar pagamento ${paymentId} (${res.status})`);
@@ -124,8 +185,9 @@ export async function buscarPagamentoMP(paymentId: string) {
 }
 
 export async function buscarAssinaturaMP(preapprovalId: string) {
+  const token = await getAccessToken();
   const res = await fetch(`${MP_API_BASE}/preapproval/${preapprovalId}`, {
-    headers: { Authorization: `Bearer ${getAccessToken()}` },
+    headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!res.ok) throw new Error(`Falha ao consultar assinatura ${preapprovalId} (${res.status})`);

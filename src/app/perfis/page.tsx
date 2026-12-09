@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { DashboardShell } from '@/components/domain/dashboard-shell';
 import {
   PerfisMonitoramentoScreen,
@@ -39,21 +40,18 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
   const params = await searchParams;
 
   const isNovo = params.novo === '1';
+  const idSelecionado = typeof params.id === 'string' ? params.id : undefined;
   const sucesso = typeof params.sucesso === 'string' ? params.sucesso : null;
   const erro = typeof params.erro === 'string' ? params.erro : null;
 
   const supabase = await createClient();
 
-  const [{ data: perfilAtivo }, { data: topMatch }] = await Promise.all([
-    isNovo
-      ? Promise.resolve({ data: null })
-      : supabase
-          .from('perfis_monitoramento')
-          .select('*')
-          .eq('tenant_id', auth.tenantId)
-          .order('atualizado_em', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+  const [{ data: todosPerfis }, { data: topMatch }] = await Promise.all([
+    supabase
+      .from('perfis_monitoramento')
+      .select('*')
+      .eq('tenant_id', auth.tenantId)
+      .order('atualizado_em', { ascending: false }),
     supabase
       .from('matches_oportunidades')
       .select('score_aderencia, resumo_ia_json, oportunidades(nome_orgao, municipio_nome, uf, valor_estimado, valor_sigiloso, url_oficial)')
@@ -62,6 +60,13 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
       .limit(1)
       .maybeSingle(),
   ]);
+
+  const listaPerfis = todosPerfis ?? [];
+  const perfilAtivo = isNovo
+    ? null
+    : (idSelecionado ? listaPerfis.find((p) => p.id === idSelecionado) : null) ??
+      listaPerfis[0] ??
+      null;
 
   const ufsSalvas = (perfilAtivo?.ufs as string[] | null) ?? ['SP'];
   const isNacional = perfilAtivo ? ufsSalvas.length === 0 : false;
@@ -113,6 +118,28 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
 
   return (
     <DashboardShell auth={auth} activeKey="perfis">
+      {listaPerfis.length > 1 ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+          <span className="text-xs font-semibold uppercase text-slate-500">Seus radares:</span>
+          {listaPerfis.map((item) => {
+            const selecionado = !isNovo && perfilAtivo?.id === item.id;
+            return (
+              <Link
+                key={item.id}
+                href={`/perfis?id=${item.id}`}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selecionado
+                    ? 'bg-blue-700 text-white'
+                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {item.nome_perfil} {item.ativo ? '' : '(Pausado)'}
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
+
       <PerfisMonitoramentoScreen
         profile={profile}
         alerts={alerts}

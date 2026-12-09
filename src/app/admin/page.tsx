@@ -31,7 +31,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     admin.from('planos_saas').select('*').order('ordem', { ascending: true }),
     admin
       .from('tenants')
-      .select('id, razao_social, nome_fantasia, plano, status_assinatura, trial_ate, criado_em')
+      .select('id, cnpj, razao_social, nome_fantasia, plano, status_assinatura, trial_ate, criado_em')
       .order('criado_em', { ascending: false })
       .limit(50),
   ]);
@@ -70,10 +70,10 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         {/* 1. Período de Testes e Gateway de Pagamento */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900">
-            Período de Testes (Trial) & Gateway de Pagamento
+            Período de Testes (Trial), Descontos & Gateway de Pagamento
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Defina quantos dias grátis os novos cadastros recebem e configure o gateway quando escolher.
+            Defina os dias grátis, os descontos para pacotes maiores e as credenciais do gateway.
           </p>
 
           <form action={salvarConfiguracoesSistemaAction} className="mt-5 grid gap-4 sm:grid-cols-3">
@@ -95,12 +95,12 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
               <label className="block text-sm font-medium text-slate-700">Gateway ativo</label>
               <select
                 name="gateway_ativo"
-                defaultValue={config?.gateway_ativo ?? 'nenhum'}
+                defaultValue={config?.gateway_ativo ?? 'mercadopago'}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               >
                 <option value="nenhum">Nenhum (liberação manual)</option>
-                <option value="asaas">Asaas</option>
                 <option value="mercadopago">Mercado Pago</option>
+                <option value="asaas">Asaas</option>
                 <option value="stripe">Stripe</option>
                 <option value="efi">Efí Bank</option>
               </select>
@@ -120,9 +120,51 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
 
             <div>
               <label className="block text-sm font-medium text-slate-700">
+                Desconto Trimestral (3 meses) %
+              </label>
+              <input
+                name="desconto_trimestral"
+                type="number"
+                min={0}
+                max={80}
+                defaultValue={config?.desconto_trimestral ?? 10}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700">
+                Desconto Semestral (6 meses) %
+              </label>
+              <input
+                name="desconto_semestral"
+                type="number"
+                min={0}
+                max={80}
+                defaultValue={config?.desconto_semestral ?? 15}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700">
+                Desconto Anual (12 meses) %
+              </label>
+              <input
+                name="desconto_anual"
+                type="number"
+                min={0}
+                max={80}
+                defaultValue={config?.desconto_anual ?? 25}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700">
                 API Key / Token Privado{' '}
                 {config?.gateway_api_key ? (
-                  <span className="text-xs text-emerald-700">(configurada)</span>
+                  <span className="text-xs text-emerald-700">(configurada no banco)</span>
                 ) : null}
               </label>
               <input
@@ -264,7 +306,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="py-2 pr-4">Empresa</th>
+                  <th className="py-2 pr-4">Empresa / CNPJ</th>
                   <th className="py-2 pr-4">Plano</th>
                   <th className="py-2 pr-4">Status</th>
                   <th className="py-2 pr-4">Trial até</th>
@@ -274,8 +316,13 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
               <tbody className="divide-y divide-slate-100">
                 {(tenants ?? []).map((t) => (
                   <tr key={t.id}>
-                    <td className="py-3 pr-4 font-medium text-slate-900">
-                      {t.nome_fantasia || t.razao_social}
+                    <td className="py-3 pr-4">
+                      <div className="font-medium text-slate-900">
+                        {t.nome_fantasia || t.razao_social}
+                      </div>
+                      {t.cnpj ? (
+                        <div className="font-mono text-xs text-slate-500">{t.cnpj}</div>
+                      ) : null}
                     </td>
                     <td className="py-3 pr-4 text-slate-600">{t.plano}</td>
                     <td className="py-3 pr-4">

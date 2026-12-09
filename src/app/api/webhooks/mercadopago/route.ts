@@ -11,9 +11,10 @@ function getSupabaseAdmin() {
 
 function parseExternalReference(ref?: string) {
   if (!ref) return null;
-  const [tenantId, planoCodigo = 'regional', tipo = 'avulso'] = ref.split('|');
+  const [tenantId, planoCodigo = 'REGIONAL', tipo = 'avulso', cicloRaw = '1'] = ref.split('|');
   if (!tenantId) return null;
-  return { tenantId, planoCodigo, tipo };
+  const cicloMeses = [1, 3, 6, 12].includes(Number(cicloRaw)) ? Number(cicloRaw) : 1;
+  return { tenantId, planoCodigo: planoCodigo.toLowerCase(), tipo, cicloMeses };
 }
 
 export async function POST(req: NextRequest) {
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
 
     const supabase = getSupabaseAdmin();
 
-    // 1. Pagamento avulso (Pix, Boleto ou Cartão — libera +30 dias)
+    // 1. Pagamento avulso (Pix, Boleto ou Cartão — libera 30 dias x cicloMeses)
     if (topic === 'payment') {
       const pagamento = await buscarPagamentoMP(resourceId);
       const ref = parseExternalReference(pagamento.external_reference);
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
           tenant_id: ref.tenantId,
           gateway: 'mercadopago',
           gateway_payment_id: String(pagamento.id),
-          tipo: ref.tipo,
+          tipo: `${ref.tipo}_${ref.cicloMeses}m`,
           plano_codigo: ref.planoCodigo,
           valor: pagamento.transaction_amount ?? null,
           status: pagamento.status,
@@ -59,17 +60,18 @@ export async function POST(req: NextRequest) {
           .single();
 
         const base =
-          tenantAtual?.assinatura_valida_ate && new Date(tenantAtual.assinatura_valida_ate).getTime() > Date.now()
+          tenantAtual?.assinatura_valida_ate &&
+          new Date(tenantAtual.assinatura_valida_ate).getTime() > Date.now()
             ? new Date(tenantAtual.assinatura_valida_ate)
             : new Date();
 
-        base.setDate(base.getDate() + 30);
+        base.setDate(base.getDate() + 30 * ref.cicloMeses);
 
         await supabase
           .from('tenants')
           .update({
             status_assinatura: 'ativa',
-            plano_codigo: ref.planoCodigo,
+            plano: ref.planoCodigo,
             assinatura_valida_ate: base.toISOString(),
           })
           .eq('id', ref.tenantId);
@@ -94,7 +96,7 @@ export async function POST(req: NextRequest) {
           .from('tenants')
           .update({
             status_assinatura: novoStatus,
-            plano_codigo: ref.planoCodigo,
+            plano: ref.planoCodigo,
             gateway_subscription_id: assinatura.id,
             assinatura_valida_ate: null,
           })

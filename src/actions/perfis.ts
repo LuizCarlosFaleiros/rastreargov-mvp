@@ -44,6 +44,7 @@ const SalvarPerfilSchema = z.object({
   codigosIbge: z.array(z.string().regex(/^\d{7}$/, 'Código IBGE deve ter 7 dígitos.')),
   valorMinimo: z.number().nonnegative().nullable(),
   valorMaximo: z.number().nonnegative().nullable(),
+  whatsappAtivo: z.boolean(),
   whatsappDestino: z.string().regex(/^\d{12,15}$/).nullable(),
 });
 
@@ -73,6 +74,7 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
     codigosIbge: municipiosLista,
     valorMinimo: parseNumeroOpcional(formData.get('valor_minimo')),
     valorMaximo: parseNumeroOpcional(formData.get('valor_maximo')),
+    whatsappAtivo: formData.get('whatsapp_ativo') === 'on' || formData.get('whatsapp_ativo') === 'true',
     whatsappDestino: normalizarTelefoneE164(
       formData.get('whatsapp_numero') ?? formData.get('whatsapp_destino')
     ),
@@ -82,6 +84,40 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
     const msg = parsed.error.issues[0]?.message ?? 'Verifique os campos do perfil.';
     redirect(`/perfis?erro=${encodeURIComponent(msg)}`);
   }
+
+  const supabase = await createClient();
+
+  // Durante o trial válido, não há limite de radares; em planos pagos, aplica o limite do plano
+  if (!parsed.data.perfilId) {
+    const emTrialValido =
+      auth.empresa.statusAssinatura === 'trial' &&
+      (!auth.empresa.trialAte || new Date(auth.empresa.trialAte).getTime() > Date.now());
+
+    if (!emTrialValido && !auth.isSuperAdmin) {
+      const [{ count: totalPerfis }, { data: planoRow }] = await Promise.all([
+        supabase
+          .from('perfis_monitoramento')
+          .select('id', { count: 'exact', head: true })
+          .eq('tenant_id', auth.tenantId),
+        supabase
+          .from('planos_saas')
+          .select('limite_perfis, nome')
+          .ilike('slug', auth.empresa.plano)
+          .maybeSingle(),
+      ]);
+
+      const limite = Number(planoRow?.limite_perfis ?? 2);
+      if ((totalPerfis ?? 0) >= limite) {
+        redirect(
+          `/perfis?erro=${encodeURIComponent(
+            `Seu plano atual permite até ${limite} radares. Faça upgrade em /assinatura para criar mais.`
+          )}`
+        );
+      }
+    }
+  }
+
+  const podeEnviarWhatsApp = Boolean(parsed.data.whatsappAtivo && parsed.data.whatsappDestino);
 
   const payload = {
     tenant_id: auth.tenantId,
@@ -93,16 +129,10 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
     codigos_ibge: parsed.data.codigosIbge,
     valor_minimo: parsed.data.valorMinimo,
     valor_maximo: parsed.data.valorMaximo,
-    ...(parsed.data.whatsappDestino
-      ? {
-          whatsapp_destino: parsed.data.whatsappDestino,
-          whatsapp_opt_in: true,
-          whatsapp_opt_in_em: new Date().toISOString(),
-        }
-      : {}),
+    whatsapp_destino: parsed.data.whatsappDestino,
+    whatsapp_opt_in: podeEnviarWhatsApp,
+    ...(podeEnviarWhatsApp ? { whatsapp_opt_in_em: new Date().toISOString() } : {}),
   };
-
-  const supabase = await createClient();
 
   if (parsed.data.perfilId) {
     const { error } = await supabase
@@ -114,17 +144,29 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
     if (error) {
       redirect(`/perfis?erro=${encodeURIComponent('Erro ao atualizar perfil de monitoramento.')}`);
     }
-  } else {
-    const { error } = await supabase.from('perfis_monitoramento').insert(payload);
 
-    if (error) {
+    revalidatePath('/perfis');
+    revalidatePath('/dashboard');
+    redirect(
+      `/perfis?id=${encodeURIComponent(parsed.data.perfilId)}&sucesso=${encodeURIComponent('Perfil salvo com sucesso!')}`
+    );
+  } else {
+    const { data: criado, error } = await supabase
+      .from('perfis_monitoramento')
+      .insert(payload)
+      .select('id')
+      .single();
+
+    if (error || !criado) {
       redirect(`/perfis?erro=${encodeURIComponent('Erro ao criar perfil de monitoramento.')}`);
     }
-  }
 
-  revalidatePath('/perfis');
-  revalidatePath('/dashboard');
-  redirect(`/perfis?sucesso=${encodeURIComponent('Perfil salvo com sucesso!')}`);
+    revalidatePath('/perfis');
+    revalidatePath('/dashboard');
+    redirect(
+      `/perfis?id=${encodeURIComponent(criado.id)}&sucesso=${encodeURIComponent('Novo radar criado com sucesso!')}`
+    );
+  }
 }
 
 export async function salvarWhatsAppConfigAction(formData: FormData): Promise<void> {

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { cadastrarContaTrialAction } from '@/actions/cadastro';
+import { CadastroCnpjForm } from '@/components/domain/cadastro-cnpj-form';
 
 interface CadastroPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -22,16 +22,16 @@ export default async function CadastroPage({ searchParams }: CadastroPageProps) 
 
   return (
     <main className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
         <div className="mb-6">
           <Link href="/" className="text-sm font-semibold text-blue-700 hover:underline">
             ← Voltar para a página inicial
           </Link>
           <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-            Criar conta no RastrearGov
+            Seu radar inteligente de compras públicas
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Comece seu teste gratuito e receba alertas de licitações aderentes ao seu negócio.
+            Informe seu CNPJ para identificarmos sua atividade, liberarmos seu acesso gratuito e filtrarmos licitações compatíveis.
           </p>
         </div>
 
@@ -41,86 +41,7 @@ export default async function CadastroPage({ searchParams }: CadastroPageProps) 
           </div>
         )}
 
-        <form action={cadastrarContaTrialAction} className="space-y-4">
-          <div>
-            <label htmlFor="razao_social" className="block text-sm font-medium text-slate-700">
-              Nome da empresa
-            </label>
-            <input
-              id="razao_social"
-              name="razao_social"
-              type="text"
-              required
-              placeholder="Ex.: Distribuidora Paulista Ltda"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="nome" className="block text-sm font-medium text-slate-700">
-              Seu nome
-            </label>
-            <input
-              id="nome"
-              name="nome"
-              type="text"
-              required
-              placeholder="Ex.: João Silva"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-              E-mail corporativo
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="voce@empresa.com.br"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="senha" className="block text-sm font-medium text-slate-700">
-              Senha
-            </label>
-            <input
-              id="senha"
-              name="senha"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              placeholder="Mínimo 6 caracteres"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="whatsapp" className="block text-sm font-medium text-slate-700">
-              WhatsApp com DDD <span className="font-normal text-slate-400">(opcional)</span>
-            </label>
-            <input
-              id="whatsapp"
-              name="whatsapp"
-              type="tel"
-              placeholder="(16) 99999-9999"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600/40"
-          >
-            Criar conta grátis
-          </button>
-        </form>
+        <CadastroCnpjForm />
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Já tem uma conta?{' '}

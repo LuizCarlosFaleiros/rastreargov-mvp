@@ -24,7 +24,7 @@ export interface MonitoringProfileValues {
 
 /** Valores iniciais da configuração de alertas no WhatsApp. */
 export interface WhatsAppAlertValues {
-  /** Exibe o selo "Canal WhatsApp Ativo" (verde) ou "Canal WhatsApp Inativo". */
+  /** Exibe o selo "Canal WhatsApp Ativo" (verde) ou "Canal WhatsApp Pausado". */
   channelActive: boolean;
   phone: string;
   minScore: string;
@@ -59,6 +59,7 @@ export const MONITORING_PROFILE_FORM_FIELDS = {
   municipalities: "municipios",
   minValue: "valor_minimo",
   maxValue: "valor_maximo",
+  whatsAppActive: "whatsapp_ativo",
   whatsAppPhone: "whatsapp_numero",
   whatsAppMinScore: "whatsapp_score_minimo",
   dailyDigest: "resumo_diario",
@@ -273,9 +274,22 @@ export function PerfisMonitoramentoScreen({
                 aria-hidden="true"
               />
               <span className="font-label text-label-md">
-                {alerts.channelActive ? "Canal WhatsApp Ativo" : "Canal WhatsApp Inativo"}
+                {alerts.channelActive ? "Canal WhatsApp Ativo" : "WhatsApp Pausado"}
               </span>
             </span>
+          </div>
+
+          <div className="rounded border border-light-outline-subtle bg-light-surface-container-low p-3">
+            <ToggleSwitch
+              name={F.whatsAppActive}
+              label="Receber alertas no WhatsApp"
+              defaultChecked={alerts.channelActive}
+              layout="end"
+              labelVariant="body"
+            />
+            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant">
+              Desative se quiser acompanhar os editais apenas pelo painel sem receber mensagens no celular.
+            </p>
           </div>
 
           <label className="flex w-full min-w-0 flex-col gap-1.5">

@@ -16,6 +16,12 @@ function getAdminSupabase() {
   });
 }
 
+function clampDesconto(valor: unknown, fallback: number): number {
+  const n = Number(valor);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(80, Math.max(0, Math.round(n)));
+}
+
 export async function salvarConfiguracoesSistemaAction(formData: FormData): Promise<void> {
   await requireSuperAdminContext();
   const admin = getAdminSupabase();
@@ -28,14 +34,20 @@ export async function salvarConfiguracoesSistemaAction(formData: FormData): Prom
   const gatewayPublicKey = String(formData.get('gateway_public_key') ?? '').trim();
   const gatewayWebhookSecret = String(formData.get('gateway_webhook_secret') ?? '').trim();
 
+  const descontoTrimestral = clampDesconto(formData.get('desconto_trimestral'), 10);
+  const descontoSemestral = clampDesconto(formData.get('desconto_semestral'), 15);
+  const descontoAnual = clampDesconto(formData.get('desconto_anual'), 25);
+
   const payload: Record<string, unknown> = {
     trial_dias_padrao: Number.isFinite(trialDias) ? trialDias : 7,
     gateway_ativo: gatewayAtivo || 'nenhum',
     gateway_ambiente: gatewayAmbiente,
+    desconto_trimestral: descontoTrimestral,
+    desconto_semestral: descontoSemestral,
+    desconto_anual: descontoAnual,
     atualizado_em: new Date().toISOString(),
   };
 
-  // Só sobrescreve segredos se o campo foi preenchido
   if (gatewayApiKey) payload.gateway_api_key = gatewayApiKey;
   if (gatewayPublicKey) payload.gateway_public_key = gatewayPublicKey;
   if (gatewayWebhookSecret) payload.gateway_webhook_secret = gatewayWebhookSecret;
@@ -47,6 +59,7 @@ export async function salvarConfiguracoesSistemaAction(formData: FormData): Prom
   }
 
   revalidatePath('/admin');
+  revalidatePath('/assinatura');
   redirect(`/admin?sucesso=${encodeURIComponent('Configurações salvas com sucesso!')}`);
 }
 
@@ -83,6 +96,7 @@ export async function salvarPlanoSaasAction(formData: FormData): Promise<void> {
   }
 
   revalidatePath('/admin');
+  revalidatePath('/assinatura');
   redirect(`/admin?sucesso=${encodeURIComponent(`Plano "${nome}" atualizado!`)}`);
 }
 
