@@ -12,11 +12,13 @@ export interface AuthContext {
   acessoBloqueado: boolean;
   diasRestantesTrial: number | null;
   empresa: {
+    cnpj: string | null;
     razaoSocial: string;
     nomeFantasia: string | null;
     plano: 'regional' | 'pro_nacional' | 'corporativo';
     statusAssinatura: 'trial' | 'ativa' | 'inadimplente' | 'cancelada';
     trialAte: string | null;
+    assinaturaValidaAte: string | null;
   };
 }
 
@@ -28,18 +30,22 @@ interface UsuarioTenantRow {
   role: 'owner' | 'admin' | 'operador';
   tenants:
     | {
+        cnpj: string | null;
         razao_social: string;
         nome_fantasia: string | null;
         plano: 'regional' | 'pro_nacional' | 'corporativo';
         status_assinatura: 'trial' | 'ativa' | 'inadimplente' | 'cancelada';
         trial_ate: string | null;
+        assinatura_valida_ate: string | null;
       }
     | Array<{
+        cnpj: string | null;
         razao_social: string;
         nome_fantasia: string | null;
         plano: 'regional' | 'pro_nacional' | 'corporativo';
         status_assinatura: 'trial' | 'ativa' | 'inadimplente' | 'cancelada';
         trial_ate: string | null;
+        assinatura_valida_ate: string | null;
       }>
     | null;
 }
@@ -66,7 +72,7 @@ export async function requireAuthContext(): Promise<AuthContext> {
   const { data, error } = await supabase
     .from('usuarios')
     .select(
-      'id, tenant_id, nome, email, role, tenants(razao_social, nome_fantasia, plano, status_assinatura, trial_ate)'
+      'id, tenant_id, nome, email, role, tenants(cnpj, razao_social, nome_fantasia, plano, status_assinatura, trial_ate, assinatura_valida_ate)'
     )
     .eq('auth_user_id', user.id)
     .eq('ativo', true)
@@ -112,11 +118,13 @@ export async function requireAuthContext(): Promise<AuthContext> {
     acessoBloqueado,
     diasRestantesTrial,
     empresa: {
+      cnpj: tenant.cnpj ?? null,
       razaoSocial: tenant.razao_social,
       nomeFantasia: tenant.nome_fantasia,
       plano: tenant.plano,
       statusAssinatura: tenant.status_assinatura,
       trialAte: tenant.trial_ate,
+      assinaturaValidaAte: tenant.assinatura_valida_ate ?? null,
     },
   };
 }

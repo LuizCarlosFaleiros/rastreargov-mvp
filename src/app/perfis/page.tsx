@@ -10,8 +10,10 @@ import type { SelectOption } from '@/components/stitch/types';
 import { requireAuthContext } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
 import { formatarMoedaBRL } from '@/lib/format';
+import { obterLimitePerfisPlano } from '@/lib/planos-limites';
 import {
   enviarAlertaTesteWhatsAppAction,
+  excluirPerfilAction,
   salvarPerfilAction,
 } from '@/actions/perfis';
 import type { ResumoIA } from '@/lib/schemas/oportunidade';
@@ -48,7 +50,7 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
 
   const supabase = await createClient();
 
-  const [{ data: todosPerfis }, { data: topMatch }] = await Promise.all([
+  const [{ data: todosPerfis }, { data: topMatch }, limitePlano] = await Promise.all([
     supabase
       .from('perfis_monitoramento')
       .select('*')
@@ -61,9 +63,23 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
       .order('score_aderencia', { ascending: false, nullsFirst: false })
       .limit(1)
       .maybeSingle(),
+    obterLimitePerfisPlano(supabase, auth.empresa.plano),
   ]);
 
   const listaPerfis = todosPerfis ?? [];
+  const totalAtivos = listaPerfis.filter((p) => p.ativo).length;
+
+  const emTrialValido =
+    auth.empresa.statusAssinatura === 'trial' && !auth.acessoBloqueado;
+
+  const atingiuLimitePago = !emTrialValido && !auth.isSuperAdmin && totalAtivos >= limitePlano;
+
+  const quotaBadgeLabel = emTrialValido
+    ? `${totalAtivos} ${totalAtivos === 1 ? 'radar ativo' : 'radares ativos'} • Ilimitado no teste`
+    : auth.isSuperAdmin
+      ? `${totalAtivos} radares ativos • Super Admin`
+      : `Radares ativos: ${totalAtivos} de ${limitePlano} do seu plano`;
+
   const perfilAtivo = isNovo
     ? null
     : (idSelecionado ? listaPerfis.find((p) => p.id === idSelecionado) : null) ??
@@ -163,7 +179,11 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
         preview={preview}
         saveAction={salvarPerfilAction}
         sendTestAlertAction={enviarAlertaTesteWhatsAppAction}
-        newProfileHref="/perfis?novo=1"
+        deleteProfileAction={excluirPerfilAction}
+        canDeleteProfile={listaPerfis.length > 1}
+        newProfileHref={atingiuLimitePago ? '/assinatura' : '/perfis?novo=1'}
+        newProfileLabel={atingiuLimitePago ? 'Upgrade para + Radares' : '+ Novo Perfil'}
+        quotaBadgeLabel={quotaBadgeLabel}
         saveStatusMessage={erro ?? sucesso}
         testAlertStatusMessage={testeErro ?? testeSucesso}
       />

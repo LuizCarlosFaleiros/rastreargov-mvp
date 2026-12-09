@@ -4,6 +4,7 @@ import type { AuthContext } from '@/lib/supabase/auth';
 export const DEFAULT_NAV_ITEMS: NavItem[] = [
   { key: 'oportunidades', label: 'Oportunidades', href: '/dashboard', icon: 'radar' },
   { key: 'perfis', label: 'Perfis de Monitoramento', href: '/perfis', icon: 'tune' },
+  { key: 'assinatura', label: 'Planos e Assinatura', href: '/assinatura', icon: 'credit_card' },
 ];
 
 export function formatarMoedaBRL(valor: number | null | undefined, sigiloso = false): string {
@@ -27,6 +28,19 @@ export function formatarDataHoraBR(iso: string | null | undefined): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).format(date);
+}
+
+export function formatarDataCurtaBR(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
     timeZone: 'America/Sao_Paulo',
   }).format(date);
 }

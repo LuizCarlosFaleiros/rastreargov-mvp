@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { buscarAssinaturaMP, buscarPagamentoMP } from '@/lib/payments/mercadopago';
+import { aplicarLimiteRadaresAtivos } from '@/lib/planos-limites';
 
 function getSupabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -75,6 +76,8 @@ export async function POST(req: NextRequest) {
             assinatura_valida_ate: base.toISOString(),
           })
           .eq('id', ref.tenantId);
+
+        await aplicarLimiteRadaresAtivos(supabase, ref.tenantId, ref.planoCodigo);
       }
 
       return NextResponse.json({ ok: true });
@@ -101,6 +104,10 @@ export async function POST(req: NextRequest) {
             assinatura_valida_ate: null,
           })
           .eq('id', ref.tenantId);
+
+        if (novoStatus === 'ativa') {
+          await aplicarLimiteRadaresAtivos(supabase, ref.tenantId, ref.planoCodigo);
+        }
       }
 
       return NextResponse.json({ ok: true });

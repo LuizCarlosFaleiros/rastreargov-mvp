@@ -8,6 +8,7 @@ import { requireAuthContext } from '@/lib/supabase/auth';
 import { getWhatsAppProvider } from '@/lib/whatsapp/provider';
 import { normalizarTelefoneBrasilE164 } from '@/lib/telefone';
 import { executarMatchingImediatoPerfil } from '@/lib/matching-imediato';
+import { obterLimitePerfisPlano } from '@/lib/planos-limites';
 
 function parseListaTexto(values: FormDataEntryValue[]): string[] {
   return values
@@ -102,32 +103,33 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
 
   const supabase = await createClient();
 
-  if (!parsed.data.perfilId) {
-    const emTrialValido =
-      auth.empresa.statusAssinatura === 'trial' &&
-      (!auth.empresa.trialAte || new Date(auth.empresa.trialAte).getTime() > Date.now());
+  const emTrialValido =
+    auth.empresa.statusAssinatura === 'trial' &&
+    (!auth.empresa.trialAte || new Date(auth.empresa.trialAte).getTime() > Date.now());
 
-    if (!emTrialValido && !auth.isSuperAdmin) {
-      const [{ count: totalPerfis }, { data: planoRow }] = await Promise.all([
-        supabase
-          .from('perfis_monitoramento')
-          .select('id', { count: 'exact', head: true })
-          .eq('tenant_id', auth.tenantId),
-        supabase
-          .from('planos_saas')
-          .select('limite_perfis, nome')
-          .ilike('slug', auth.empresa.plano)
-          .maybeSingle(),
-      ]);
+  // Valida franquia de radares ativos simultâneos (fora do trial e fora do Super Admin)
+  if (!emTrialValido && !auth.isSuperAdmin && parsed.data.ativo) {
+    const limite = await obterLimitePerfisPlano(supabase, auth.empresa.plano);
 
-      const limite = Number(planoRow?.limite_perfis ?? 2);
-      if ((totalPerfis ?? 0) >= limite) {
-        redirect(
-          buildPerfisUrl({
-            erro: `Seu plano atual permite até ${limite} radares. Faça upgrade em /assinatura para criar mais.`,
-          })
-        );
-      }
+    let ativosQuery = supabase
+      .from('perfis_monitoramento')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', auth.tenantId)
+      .eq('ativo', true);
+
+    if (parsed.data.perfilId) {
+      ativosQuery = ativosQuery.neq('id', parsed.data.perfilId);
+    }
+
+    const { count: outrosAtivos } = await ativosQuery;
+
+    if ((outrosAtivos ?? 0) >= limite) {
+      redirect(
+        buildPerfisUrl({
+          id: parsed.data.perfilId,
+          erro: `Seu plano permite até ${limite} ${limite === 1 ? 'radar ativo' : 'radares ativos'} simultaneamente. Pause um radar ativo ou faça upgrade em /assinatura.`,
+        })
+      );
     }
   }
 
@@ -164,11 +166,13 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       );
     }
 
-    const { inseridos } = await executarMatchingImediatoPerfil({
-      tenantId: auth.tenantId,
-      perfilId: parsed.data.perfilId,
-      limite: 30,
-    });
+    const { inseridos } = parsed.data.ativo
+      ? await executarMatchingImediatoPerfil({
+          tenantId: auth.tenantId,
+          perfilId: parsed.data.perfilId,
+          limite: 30,
+        })
+      : { inseridos: 0 };
 
     revalidatePath('/perfis');
     revalidatePath('/dashboard');
@@ -188,11 +192,13 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       redirect(buildPerfisUrl({ erro: 'Erro ao criar perfil de monitoramento.' }));
     }
 
-    const { inseridos } = await executarMatchingImediatoPerfil({
-      tenantId: auth.tenantId,
-      perfilId: criado.id,
-      limite: 30,
-    });
+    const { inseridos } = parsed.data.ativo
+      ? await executarMatchingImediatoPerfil({
+          tenantId: auth.tenantId,
+          perfilId: criado.id,
+          limite: 30,
+        })
+      : { inseridos: 0 };
 
     revalidatePath('/perfis');
     revalidatePath('/dashboard');
@@ -204,48 +210,41 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
   }
 }
 
-export async function salvarWhatsAppConfigAction(formData: FormData): Promise<void> {
+export async function excluirPerfilAction(formData: FormData): Promise<void> {
   const auth = await requireAuthContext();
   const perfilId = String(formData.get('perfil_id') ?? '').trim();
-  const telefone = normalizarTelefoneBrasilE164(formData.get('whatsapp_numero'));
 
-  if (!telefone) {
-    redirect(
-      buildPerfisUrl({
-        id: perfilId || undefined,
-        erro: 'Informe um número de WhatsApp real válido com DDD.',
-      })
-    );
+  if (!perfilId) {
+    redirect('/perfis?erro=Perfil+inválido.');
   }
 
   const supabase = await createClient();
-  const query = supabase
+  const { count: totalPerfis } = await supabase
     .from('perfis_monitoramento')
-    .update({
-      whatsapp_destino: telefone,
-      whatsapp_opt_in: true,
-      whatsapp_opt_in_em: new Date().toISOString(),
-    })
+    .select('id', { count: 'exact', head: true })
     .eq('tenant_id', auth.tenantId);
 
-  const { error } = perfilId ? await query.eq('id', perfilId) : await query;
-
-  if (error) {
+  if ((totalPerfis ?? 0) <= 1) {
     redirect(
       buildPerfisUrl({
-        id: perfilId || undefined,
-        erro: 'Erro ao salvar número de WhatsApp.',
+        id: perfilId,
+        erro: 'Você precisa manter pelo menos 1 radar cadastrado na conta.',
       })
     );
   }
 
+  const { error } = await supabase
+    .from('perfis_monitoramento')
+    .delete()
+    .eq('id', perfilId)
+    .eq('tenant_id', auth.tenantId);
+
+  if (error) {
+    redirect(buildPerfisUrl({ id: perfilId, erro: 'Não foi possível excluir o radar.' }));
+  }
+
   revalidatePath('/perfis');
-  redirect(
-    buildPerfisUrl({
-      id: perfilId || undefined,
-      sucesso: 'Configuração de WhatsApp salva!',
-    })
-  );
+  redirect('/perfis?sucesso=Radar+excluído+com+sucesso.');
 }
 
 export async function enviarAlertaTesteWhatsAppAction(formData: FormData): Promise<void> {
@@ -282,7 +281,6 @@ export async function enviarAlertaTesteWhatsAppAction(formData: FormData): Promi
     );
   }
 
-  // Sincroniza número e status do canal WhatsApp no perfil ao testar
   if (perfilId) {
     await supabase
       .from('perfis_monitoramento')

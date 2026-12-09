@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { requireSuperAdminContext } from '@/lib/supabase/auth';
+import { aplicarLimiteRadaresAtivos } from '@/lib/planos-limites';
 
 function getAdminSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -22,9 +23,15 @@ function clampDesconto(valor: unknown, fallback: number): number {
   return Math.min(80, Math.max(0, Math.round(n)));
 }
 
+function adminRedirect(tab: string, params: Record<string, string>): never {
+  const qs = new URLSearchParams({ tab, ...params });
+  redirect(`/admin?${qs.toString()}`);
+}
+
 export async function salvarConfiguracoesSistemaAction(formData: FormData): Promise<void> {
   await requireSuperAdminContext();
   const admin = getAdminSupabase();
+  const tab = String(formData.get('tab') ?? 'config');
 
   const trialDias = Math.min(90, Math.max(0, Number(formData.get('trial_dias_padrao') ?? 7)));
   const gatewayAtivo = String(formData.get('gateway_ativo') ?? 'nenhum').trim();
@@ -55,17 +62,18 @@ export async function salvarConfiguracoesSistemaAction(formData: FormData): Prom
   const { error } = await admin.from('configuracoes_sistema').update(payload).eq('id', 1);
 
   if (error) {
-    redirect(`/admin?erro=${encodeURIComponent('Erro ao salvar configurações do sistema.')}`);
+    adminRedirect(tab, { erro: 'Erro ao salvar configurações do sistema.' });
   }
 
   revalidatePath('/admin');
   revalidatePath('/assinatura');
-  redirect(`/admin?sucesso=${encodeURIComponent('Configurações salvas com sucesso!')}`);
+  adminRedirect(tab, { sucesso: 'Configurações salvas com sucesso!' });
 }
 
 export async function salvarPlanoSaasAction(formData: FormData): Promise<void> {
   await requireSuperAdminContext();
   const admin = getAdminSupabase();
+  const tab = String(formData.get('tab') ?? 'planos');
 
   const id = String(formData.get('id') ?? '').trim();
   const nome = String(formData.get('nome') ?? '').trim();
@@ -76,7 +84,7 @@ export async function salvarPlanoSaasAction(formData: FormData): Promise<void> {
   const ativo = formData.get('ativo') === 'on';
 
   if (!id || !nome || !Number.isFinite(precoMensal) || precoMensal < 0) {
-    redirect(`/admin?erro=${encodeURIComponent('Verifique os dados do plano.')}`);
+    adminRedirect(tab, { erro: 'Verifique os dados do plano.' });
   }
 
   const { error } = await admin
@@ -92,59 +100,84 @@ export async function salvarPlanoSaasAction(formData: FormData): Promise<void> {
     .eq('id', id);
 
   if (error) {
-    redirect(`/admin?erro=${encodeURIComponent('Erro ao atualizar plano.')}`);
+    adminRedirect(tab, { erro: 'Erro ao atualizar plano.' });
   }
 
   revalidatePath('/admin');
   revalidatePath('/assinatura');
   revalidatePath('/');
-  redirect(`/admin?sucesso=${encodeURIComponent(`Plano "${nome}" atualizado!`)}`);
+  adminRedirect(tab, { sucesso: `Plano "${nome}" atualizado!` });
 }
 
 export async function atualizarStatusTenantAction(formData: FormData): Promise<void> {
   await requireSuperAdminContext();
   const admin = getAdminSupabase();
+  const tab = String(formData.get('tab') ?? 'clientes');
 
   const tenantId = String(formData.get('tenant_id') ?? '').trim();
   const acao = String(formData.get('acao') ?? '').trim();
 
   if (!tenantId) {
-    redirect(`/admin?erro=${encodeURIComponent('Cliente inválido.')}`);
+    adminRedirect(tab, { erro: 'Cliente inválido.' });
   }
 
   let updatePayload: Record<string, unknown> = {};
 
   if (acao === 'ativar') {
-    updatePayload = { status_assinatura: 'ativa' };
+    const validade = new Date();
+    validade.setDate(validade.getDate() + 30);
+    updatePayload = {
+      status_assinatura: 'ativa',
+      assinatura_valida_ate: validade.toISOString(),
+    };
   } else if (acao === 'bloquear') {
     updatePayload = { status_assinatura: 'inadimplente' };
   } else if (acao === 'estender_7d') {
     const novaData = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     updatePayload = { status_assinatura: 'trial', trial_ate: novaData };
   } else {
-    redirect(`/admin?erro=${encodeURIComponent('Ação inválida.')}`);
+    adminRedirect(tab, { erro: 'Ação inválida.' });
   }
 
-  const { error } = await admin.from('tenants').update(updatePayload).eq('id', tenantId);
+  const { data: tenantAtualizado, error } = await admin
+    .from('tenants')
+    .update(updatePayload)
+    .eq('id', tenantId)
+    .select('plano')
+    .single();
 
   if (error) {
-    redirect(`/admin?erro=${encodeURIComponent('Erro ao atualizar cliente.')}`);
+    adminRedirect(tab, { erro: 'Erro ao atualizar cliente.' });
+  }
+
+  let msgExtra = '';
+  if (acao === 'ativar' && tenantAtualizado?.plano) {
+    const { pausados, limite } = await aplicarLimiteRadaresAtivos(
+      admin,
+      tenantId,
+      tenantAtualizado.plano
+    );
+    if (pausados > 0) {
+      msgExtra = ` (${pausados} radar(es) excedente(s) pausado(s) para respeitar o limite de ${limite} do plano.)`;
+    }
   }
 
   revalidatePath('/admin');
-  redirect(`/admin?sucesso=${encodeURIComponent('Status do cliente atualizado!')}`);
+  revalidatePath('/perfis');
+  adminRedirect(tab, { sucesso: `Status do cliente atualizado!${msgExtra}` });
 }
 
 export async function excluirLeadConsultaAction(formData: FormData): Promise<void> {
   await requireSuperAdminContext();
   const admin = getAdminSupabase();
+  const tab = String(formData.get('tab') ?? 'leads');
 
   const leadId = String(formData.get('lead_id') ?? '').trim();
   if (!leadId) {
-    redirect(`/admin?erro=${encodeURIComponent('Lead inválido.')}`);
+    adminRedirect(tab, { erro: 'Lead inválido.' });
   }
 
   await admin.from('leads_consulta').delete().eq('id', leadId);
   revalidatePath('/admin');
-  redirect(`/admin?sucesso=${encodeURIComponent('Lead removido da lista.')}`);
+  adminRedirect(tab, { sucesso: 'Lead removido da lista.' });
 }

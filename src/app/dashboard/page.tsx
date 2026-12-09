@@ -154,6 +154,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
+  const countPorStatus = {
+    novo: allMatches.filter((m) => m.status_funil === 'novo').length,
+    em_analise: allMatches.filter((m) => m.status_funil === 'em_analise').length,
+    participando: allMatches.filter((m) => m.status_funil === 'participando').length,
+    descartado: allMatches.filter((m) => m.status_funil === 'descartado').length,
+  };
+
   const filtered = allMatches.filter(({ op, score_aderencia, status_funil, resumo_ia_json }) => {
     if (status_funil !== activeFunnelKey) return false;
     if ((score_aderencia ?? 0) < minScore) return false;
@@ -206,10 +213,22 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   };
 
   const funnelTabs: FunnelTab[] = [
-    { key: 'novo', label: 'Novos', href: buildFunnelHref(baseFilterParams, 'novo') },
-    { key: 'em_analise', label: 'Em Análise', href: buildFunnelHref(baseFilterParams, 'em_analise') },
-    { key: 'participando', label: 'Participando', href: buildFunnelHref(baseFilterParams, 'participando') },
-    { key: 'descartado', label: 'Descartados', href: buildFunnelHref(baseFilterParams, 'descartado') },
+    { key: 'novo', label: `Novos (${countPorStatus.novo})`, href: buildFunnelHref(baseFilterParams, 'novo') },
+    {
+      key: 'em_analise',
+      label: `Em Análise (${countPorStatus.em_analise})`,
+      href: buildFunnelHref(baseFilterParams, 'em_analise'),
+    },
+    {
+      key: 'participando',
+      label: `Participando (${countPorStatus.participando})`,
+      href: buildFunnelHref(baseFilterParams, 'participando'),
+    },
+    {
+      key: 'descartado',
+      label: `Descartados (${countPorStatus.descartado})`,
+      href: buildFunnelHref(baseFilterParams, 'descartado'),
+    },
   ];
 
   const opportunities: OpportunityCardData[] = filtered.map((m) => {

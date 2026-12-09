@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { DashboardShell } from '@/components/domain/dashboard-shell';
 import {
@@ -20,6 +21,7 @@ import {
   salvarNotasInternasAction,
 } from '@/actions/matches';
 import type { ResumoIA } from '@/lib/schemas/oportunidade';
+import { resumirOportunidadeComIA } from '../../../../workers/pipeline/ai-summarizer';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +32,7 @@ interface DetalhePageProps {
 
 interface MatchDetailRow {
   id: string;
+  perfil_id: string | null;
   score_aderencia: number | null;
   confianca_extracao: 'alta' | 'media' | 'baixa' | null;
   status_funil: string;
@@ -37,6 +40,7 @@ interface MatchDetailRow {
   resumo_ia_json: ResumoIA | null;
   oportunidades:
     | {
+        id: string;
         fonte: string;
         cnpj_orgao: string;
         nome_orgao: string;
@@ -53,6 +57,7 @@ interface MatchDetailRow {
         url_oficial: string;
       }
     | Array<{
+        id: string;
         fonte: string;
         cnpj_orgao: string;
         nome_orgao: string;
@@ -106,7 +111,7 @@ export default async function DetalheOportunidadePage({ params, searchParams }: 
   const { data, error } = await supabase
     .from('matches_oportunidades')
     .select(
-      'id, score_aderencia, confianca_extracao, status_funil, notas_internas, resumo_ia_json, oportunidades(fonte, cnpj_orgao, nome_orgao, municipio_nome, uf, modalidade, numero_processo, ano, objeto_bruto, valor_estimado, valor_sigiloso, data_publicacao, data_encerramento, url_oficial)'
+      'id, perfil_id, score_aderencia, confianca_extracao, status_funil, notas_internas, resumo_ia_json, oportunidades(id, fonte, cnpj_orgao, nome_orgao, municipio_nome, uf, modalidade, numero_processo, ano, objeto_bruto, valor_estimado, valor_sigiloso, data_publicacao, data_encerramento, url_oficial)'
     )
     .eq('id', id)
     .eq('tenant_id', auth.tenantId)
@@ -122,7 +127,71 @@ export default async function DetalheOportunidadePage({ params, searchParams }: 
     notFound();
   }
 
-  const resumo = row.resumo_ia_json;
+  let resumo = row.resumo_ia_json;
+  let scoreAtual = row.score_aderencia;
+  let confiancaAtual = row.confianca_extracao;
+
+  // IA sob demanda: se o match veio da triagem rápida e ainda não foi resumido pelo Gemini, analisa agora
+  if (!resumo && process.env.GEMINI_API_KEY) {
+    try {
+      const perfilQuery = supabase
+        .from('perfis_monitoramento')
+        .select('palavras_positivas, palavras_negativas')
+        .eq('tenant_id', auth.tenantId);
+
+      const { data: perfilData } = row.perfil_id
+        ? await perfilQuery.eq('id', row.perfil_id).maybeSingle()
+        : await perfilQuery.limit(1).maybeSingle();
+
+      const gerada = await resumirOportunidadeComIA(
+        {
+          id: op.id,
+          nome_orgao: op.nome_orgao,
+          municipio_nome: op.municipio_nome,
+          uf: op.uf,
+          modalidade: op.modalidade,
+          numero_processo: op.numero_processo,
+          ano: op.ano,
+          objeto_bruto: op.objeto_bruto,
+          valor_estimado: op.valor_estimado,
+          valor_sigiloso: op.valor_sigiloso,
+          data_encerramento: op.data_encerramento,
+          url_oficial: op.url_oficial,
+        },
+        {
+          palavras_positivas: (perfilData?.palavras_positivas as string[] | null) ?? ['licitacao'],
+          palavras_negativas: (perfilData?.palavras_negativas as string[] | null) ?? [],
+        }
+      );
+
+      if (gerada) {
+        resumo = gerada;
+        scoreAtual = gerada.score_aderencia;
+        confiancaAtual = gerada.confianca_extracao;
+
+        if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+          const admin = createAdminClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL,
+            process.env.SUPABASE_SERVICE_ROLE_KEY,
+            { auth: { persistSession: false, autoRefreshToken: false } }
+          );
+
+          await admin
+            .from('matches_oportunidades')
+            .update({
+              resumo_ia_json: gerada,
+              score_aderencia: gerada.score_aderencia,
+              confianca_extracao: gerada.confianca_extracao,
+            })
+            .eq('id', row.id)
+            .eq('tenant_id', auth.tenantId);
+        }
+      }
+    } catch (err) {
+      console.error('[Detalhe IA Sob Demanda] Falha ao resumir:', (err as Error).message);
+    }
+  }
+
   const cidadeUf = op.municipio_nome ? `${op.municipio_nome}/${op.uf}` : op.uf;
   const procFormatado = formatarNumeroProcesso(op.numero_processo, op.ano);
 
@@ -136,8 +205,8 @@ export default async function DetalheOportunidadePage({ params, searchParams }: 
     processoLabel: procFormatado,
     ai: resumo
       ? {
-          scorePercent: row.score_aderencia ?? resumo.score_aderencia,
-          confidenceLabel: rotuloConfianca(row.confianca_extracao ?? resumo.confianca_extracao),
+          scorePercent: scoreAtual ?? resumo.score_aderencia,
+          confidenceLabel: rotuloConfianca(confiancaAtual ?? resumo.confianca_extracao),
           executiveSummary: resumo.resumo_executivo,
           scoreJustification: resumo.justificativa_score,
           criticalRequirements: (resumo.exigencias_criticas ?? []).map((label) => ({ label })),

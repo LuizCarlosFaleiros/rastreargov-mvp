@@ -5,9 +5,7 @@ import { ToggleSwitch } from "./toggle-switch";
 import type { FormAction, SelectOption } from "./types";
 import { cx, primaryButtonClasses, secondaryButtonClasses } from "./utils";
 
-/** Valores iniciais do perfil de monitoramento em edição. */
 export interface MonitoringProfileValues {
-  /** Ausente ao criar um novo perfil. */
   id?: string;
   name: string;
   active: boolean;
@@ -15,16 +13,12 @@ export interface MonitoringProfileValues {
   negativeKeywords: string[];
   nationwide: boolean;
   ufs: string[];
-  /** Texto livre com municípios (IBGE), separado por vírgulas. */
   municipalities: string;
-  /** Valores no formato exibido (ex.: "15.000,00"). */
   minValue: string;
   maxValue: string;
 }
 
-/** Valores iniciais da configuração de alertas no WhatsApp. */
 export interface WhatsAppAlertValues {
-  /** Exibe o selo "Canal WhatsApp Ativo" (verde) ou "WhatsApp Pausado". */
   channelActive: boolean;
   phone: string;
   minScore: string;
@@ -32,22 +26,15 @@ export interface WhatsAppAlertValues {
   immediateDispensas: boolean;
 }
 
-/** Conteúdo da prévia do balão de mensagem (gerado no servidor a partir de um match real). */
 export interface WhatsAppPreview {
-  /** Ex.: "RastrearGov • 95% Aderência". */
   headerLabel: string;
-  /** Ex.: "08:02". */
   timeLabel: string;
-  /** Ex.: "Nhandeara - SP". */
   orgaoLabel: string;
-  /** Ex.: "R$ 148.500,00". */
   valueLabel: string;
   summary: string;
-  /** Link exibido no rodapé do balão. */
   linkLabel: string;
 }
 
-/** Nomes dos campos enviados no FormData das actions desta tela. */
 export const MONITORING_PROFILE_FORM_FIELDS = {
   id: "perfil_id",
   name: "nome",
@@ -69,16 +56,16 @@ export const MONITORING_PROFILE_FORM_FIELDS = {
 export interface PerfisMonitoramentoScreenProps {
   profile: MonitoringProfileValues;
   alerts: WhatsAppAlertValues;
-  /** UFs exibidas no seletor (ex.: ["SP", "MG", "RJ", "PR", "SC", "RS"]). */
   availableUfs: string[];
   minScoreOptions: SelectOption[];
-  /** `null` esconde a prévia (ex.: ainda não há matches). */
   preview: WhatsAppPreview | null;
-  /** Server Action que salva perfil + alertas (único formulário). */
   saveAction: FormAction;
-  /** Server Action do botão "Enviar Alerta de Teste" (recebe o mesmo FormData). */
   sendTestAlertAction: FormAction;
+  deleteProfileAction?: FormAction;
+  canDeleteProfile?: boolean;
   newProfileHref: string;
+  newProfileLabel?: string;
+  quotaBadgeLabel?: string;
   saveStatusMessage?: string | null;
   testAlertStatusMessage?: string | null;
 }
@@ -88,7 +75,6 @@ const inputClasses =
 
 const F = MONITORING_PROFILE_FORM_FIELDS;
 
-/** Tela "Perfis de Monitoramento — RastrearGov" (Stitch). Renderizar dentro de `<AppShell>`. */
 export function PerfisMonitoramentoScreen({
   profile,
   alerts,
@@ -97,7 +83,11 @@ export function PerfisMonitoramentoScreen({
   preview,
   saveAction,
   sendTestAlertAction,
+  deleteProfileAction,
+  canDeleteProfile,
   newProfileHref,
+  newProfileLabel = "+ Novo Perfil",
+  quotaBadgeLabel,
   saveStatusMessage,
   testAlertStatusMessage,
 }: PerfisMonitoramentoScreenProps) {
@@ -112,9 +102,16 @@ export function PerfisMonitoramentoScreen({
       {/* Cabeçalho */}
       <header className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-lg text-light-on-surface">
-            Perfis de Monitoramento
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-headline text-headline-lg text-light-on-surface">
+              Perfis de Monitoramento
+            </h1>
+            {quotaBadgeLabel ? (
+              <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-xs font-semibold text-blue-800">
+                {quotaBadgeLabel}
+              </span>
+            ) : null}
+          </div>
           <p className="text-pretty font-body text-body-md text-light-on-surface-variant">
             Defina exatamente o que o radar deve buscar e enviar no seu WhatsApp
           </p>
@@ -127,9 +124,14 @@ export function PerfisMonitoramentoScreen({
             "w-full shrink-0 gap-gutter-xs px-5 py-2.5 text-label-lg sm:w-auto",
           )}
         >
-          + Novo Perfil
+          {newProfileLabel}
         </Link>
       </header>
+
+      {/* Dica rápida em telas mobile/tablet */}
+      <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 lg:hidden">
+        Configure as palavras-chave abaixo e role até o final para ativar ou testar seu WhatsApp.
+      </p>
 
       {/* Formulário único em 2 colunas (7/12 + 5/12) */}
       <form action={saveAction} className="grid grid-cols-1 items-start gap-gutter-lg lg:grid-cols-12">
@@ -147,7 +149,6 @@ export function PerfisMonitoramentoScreen({
             <ToggleSwitch name={F.active} label="Monitoramento Ativo" defaultChecked={profile.active} />
           </div>
 
-          {/* Nome do Perfil */}
           <label className="flex w-full min-w-0 flex-col gap-1.5">
             <span className="font-label text-label-lg text-light-on-surface">Nome do Perfil</span>
             <input
@@ -176,7 +177,6 @@ export function PerfisMonitoramentoScreen({
             tone="negative"
           />
 
-          {/* Abrangência Geográfica */}
           <div className="flex min-w-0 flex-col gap-gutter-md border-t border-light-outline-subtle pt-gutter-md">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <span className="font-label text-label-lg text-light-on-surface">
@@ -206,7 +206,6 @@ export function PerfisMonitoramentoScreen({
             </label>
           </div>
 
-          {/* Faixa de Valor Estimado */}
           <div className="flex min-w-0 flex-col gap-gutter-sm border-t border-light-outline-subtle pt-gutter-md">
             <span className="font-label text-label-lg text-light-on-surface">
               Faixa de Valor Estimado
@@ -239,19 +238,30 @@ export function PerfisMonitoramentoScreen({
             </div>
           </div>
 
-          {/* Rodapé do card esquerdo */}
           <div className="flex flex-wrap items-center justify-between gap-gutter-md border-t border-light-outline-subtle pt-gutter-md">
             {saveStatusMessage ? (
               <span role="status" className="min-w-0 break-words font-body text-body-sm text-success">
                 {saveStatusMessage}
               </span>
             ) : null}
-            <button
-              type="submit"
-              className={cx(primaryButtonClasses, "w-full px-5 py-2.5 text-label-lg sm:ml-auto sm:w-auto")}
-            >
-              Salvar Alterações do Perfil
-            </button>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:ml-auto sm:w-auto">
+              {profile.id && canDeleteProfile && deleteProfileAction ? (
+                <button
+                  type="submit"
+                  formAction={deleteProfileAction}
+                  formNoValidate
+                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                >
+                  Excluir Radar
+                </button>
+              ) : null}
+              <button
+                type="submit"
+                className={cx(primaryButtonClasses, "w-full px-5 py-2.5 text-label-lg sm:w-auto")}
+              >
+                Salvar Alterações do Perfil
+              </button>
+            </div>
           </div>
         </section>
 
@@ -330,7 +340,6 @@ export function PerfisMonitoramentoScreen({
             </select>
           </label>
 
-          {/* Toggles de notificação */}
           <div className="flex flex-col gap-gutter-md border-t border-light-outline-subtle pt-gutter-sm">
             <ToggleSwitch
               name={F.dailyDigest}
@@ -348,7 +357,6 @@ export function PerfisMonitoramentoScreen({
             />
           </div>
 
-          {/* Prévia visual compacta (balão estilo WhatsApp) */}
           {preview ? (
             <div className="flex min-w-0 flex-col gap-gutter-sm border-t border-light-outline-subtle pt-gutter-md">
               <span className="font-label text-label-md text-light-outline">
@@ -379,7 +387,6 @@ export function PerfisMonitoramentoScreen({
             </div>
           ) : null}
 
-          {/* Enviar Alerta de Teste (mesmo formulário, action dedicada) */}
           <div className="flex flex-col gap-gutter-xs">
             <button
               type="submit"
