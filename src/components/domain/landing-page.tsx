@@ -2,59 +2,70 @@ import Link from 'next/link';
 import { BrandMark } from '@/components/stitch/brand-mark';
 import { MaterialIcon } from '@/components/stitch/material-icon';
 import { cx, primaryButtonClasses, secondaryButtonClasses } from '@/components/stitch/utils';
+import { ConsultaGratisBox } from '@/components/domain/consulta-gratis-box';
+import { formatarMoedaBRL } from '@/lib/format';
+
+export interface PlanoLanding {
+  slug: string;
+  nome: string;
+  descricao: string | null;
+  preco_mensal: number;
+  limite_perfis: number;
+}
 
 interface LandingPageProps {
   isAuthenticated: boolean;
+  planos?: PlanoLanding[];
 }
 
 const PASSOS = [
   {
     numero: '01',
-    icon: 'tune',
-    titulo: 'Configure seu perfil em 2 minutos',
+    icon: 'domain',
+    titulo: 'Informe seu CNPJ e confirme o que vende',
     descricao:
-      'Informe palavras-chave positivas, termos para excluir, estados ou municípios (IBGE) e a faixa de valor que faz sentido para sua empresa.',
+      'O sistema identifica a atividade econômica da sua empresa, sugere produtos e serviços relevantes e permite ajustar cada palavra-chave.',
   },
   {
     numero: '02',
     icon: 'radar',
-    titulo: 'Coleta contínua no PNCP e portais locais',
+    titulo: 'Rastreamento contínuo no PNCP',
     descricao:
-      'Nosso motor rastreia novas licitações e dispensas automaticamente, filtrando ruído antes mesmo de acionar a inteligência artificial.',
+      'Nosso motor filtra diariamente novas licitações e dispensas, eliminando editais irrelevantes antes mesmo de acionar a inteligência artificial.',
   },
   {
     numero: '03',
     icon: 'chat',
-    titulo: 'Resumo por IA e alerta no WhatsApp',
+    titulo: 'Resumo claro e alerta no WhatsApp',
     descricao:
-      'Você recebe apenas o que tem alta aderência: objeto resumido, valor estimado, prazo limite, exigências críticas e link oficial do edital.',
+      'Você recebe apenas o que combina com sua empresa: objeto resumido, valor estimado, prazo, exigências críticas e link oficial do edital.',
   },
 ];
 
 const DIFERENCIAIS = [
   {
     icon: 'auto_awesome',
-    titulo: 'Resumo executivo sem alucinação',
+    titulo: 'Curadoria inteligente sem ruído',
     descricao:
-      'IA calibrada em temperatura zero com validação estrita de schema. Se o valor for sigiloso ou a data não constar no edital, o sistema informa com transparência.',
+      'Em vez de jogar centenas de PDFs no seu e-mail, a IA cruza o objeto do edital com o perfil da sua empresa e entrega um resumo direto ao ponto.',
   },
   {
     icon: 'warning',
     titulo: 'Exigências críticas em destaque',
     descricao:
-      'Visita técnica obrigatória, pedido de amostra em 48h, atestado de capacidade técnica e exclusividade ME/EPP aparecem antes de você abrir o PDF.',
+      'Visita técnica obrigatória, pedido de amostra, atestado de capacidade técnica e exclusividade ME/EPP aparecem antes de você baixar o edital.',
   },
   {
     icon: 'bolt',
     titulo: 'Foco em dispensas e compras municipais',
     descricao:
-      'Dispensas eletrônicas têm prazos curtos e menor concorrência. Chegar primeiro com o resumo pronto aumenta drasticamente sua taxa de conversão.',
+      'Dispensas eletrônicas têm prazos curtos e menor concorrência. Chegar primeiro com o resumo pronto aumenta sua taxa de conversão.',
   },
   {
-    icon: 'verified_user',
-    titulo: 'Segurança multi-tenant e conformidade LGPD',
+    icon: 'tune',
+    titulo: 'Simples para o dono ou equipe comercial',
     descricao:
-      'Seus perfis, notas internas e funil comercial ficam isolados por empresa no banco de dados (RLS), com controle de opt-in e descadastro imediato no WhatsApp.',
+      'Sem telas complexas de pregoeiro. Você configura em 2 minutos, acompanha no painel e pausa ou ativa o WhatsApp quando quiser.',
   },
 ];
 
@@ -64,62 +75,36 @@ const SEGMENTOS = [
   { icon: 'computer', label: 'TI, redes, CFTV e locação de equipamentos' },
   { icon: 'health_and_safety', label: 'Saúde ocupacional (SST) e treinamentos NR' },
   { icon: 'directions_car', label: 'Peças automotivas, pneus e gestão de frota' },
+  { icon: 'restaurant', label: 'Alimentação, cestas básicas e insumos hospitalares' },
 ];
 
-const PLANOS = [
+const PLANOS_FALLBACK: PlanoLanding[] = [
   {
-    nome: 'Radar Regional',
-    preco: 'R$ 97',
-    periodo: '/mês',
-    descricao: 'Ideal para fornecedores focados em São Paulo ou em uma região específica.',
-    destaque: false,
-    itens: [
-      '1 estado (SP) ou municípios selecionados',
-      'Até 10 palavras-chave monitoradas',
-      'Alertas no WhatsApp (1 número)',
-      'Até 30 resumos executivos por IA/mês',
-      'Painel web com funil de oportunidades',
-    ],
-    ctaLabel: 'Começar no Regional',
-    ctaHref: '/login',
+    slug: 'REGIONAL',
+    nome: 'Regional',
+    descricao: 'Monitoramento focado em 1 estado com alertas no WhatsApp.',
+    preco_mensal: 197,
+    limite_perfis: 2,
   },
   {
-    nome: 'Radar Pro Nacional',
-    preco: 'R$ 197',
-    periodo: '/mês',
-    descricao: 'Para empresas que disputam pregões e dispensas em todo o país.',
-    destaque: true,
-    itens: [
-      'Todo o Brasil (PNCP) + portais municipais SP',
-      'Até 30 palavras-chave positivas e negativas',
-      'Até 3 números de WhatsApp conectados',
-      'Resumos por IA com prioridade de processamento',
-      'Alertas imediatos para Dispensas de Licitação',
-    ],
-    ctaLabel: 'Assinar Radar Pro',
-    ctaHref: '/login',
+    slug: 'PRO_NACIONAL',
+    nome: 'Pro Nacional',
+    descricao: 'Monitoramento em todo o Brasil com múltiplos radares.',
+    preco_mensal: 397,
+    limite_perfis: 5,
   },
   {
-    nome: 'Radar Corporativo',
-    preco: 'R$ 347',
-    periodo: '/mês',
-    descricao: 'Operações comerciais com equipe de licitação e múltiplos CNPJs.',
-    destaque: false,
-    itens: [
-      'Abrangência nacional + multi-CNPJ',
-      'Palavras-chave e perfis ilimitados',
-      'Alertas roteados para vendedores/equipe',
-      'Notas internas e gestão completa de funil',
-      'Suporte prioritário na calibração de perfis',
-    ],
-    ctaLabel: 'Falar com Especialista',
-    ctaHref: 'mailto:contato@rastreargov.com.br?subject=Plano%20Corporativo%20RastrearGov',
+    slug: 'CORPORATIVO',
+    nome: 'Corporativo',
+    descricao: 'Para equipes comerciais e assessorias com alto volume e multi-CNPJ.',
+    preco_mensal: 697,
+    limite_perfis: 15,
   },
 ];
 
-export function LandingPage({ isAuthenticated }: LandingPageProps) {
-  const primaryCtaHref = isAuthenticated ? '/dashboard' : '/login';
-  const primaryCtaLabel = isAuthenticated ? 'Ir para o Painel' : 'Acessar Painel';
+export function LandingPage({ isAuthenticated, planos }: LandingPageProps) {
+  const listaPlanos = planos && planos.length > 0 ? planos : PLANOS_FALLBACK;
+  const primaryCtaHref = isAuthenticated ? '/dashboard' : '/cadastro';
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-light-surface font-body text-light-on-surface antialiased">
@@ -146,7 +131,7 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
               href="#recursos"
               className="font-label text-body-sm text-light-on-surface-variant transition-colors hover:text-light-on-surface"
             >
-              Recursos
+              Diferenciais
             </a>
             <a
               href="#segmentos"
@@ -163,20 +148,28 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
           </nav>
 
           <div className="flex items-center gap-2.5">
+            {!isAuthenticated ? (
+              <Link
+                href="/login"
+                className="rounded px-3 py-2 font-label text-label-lg text-light-on-surface-variant transition-colors hover:bg-light-surface-container hover:text-light-on-surface"
+              >
+                Entrar
+              </Link>
+            ) : null}
             <Link
               href={primaryCtaHref}
               className={cx(primaryButtonClasses, 'px-4 py-2 text-label-lg')}
             >
-              {isAuthenticated ? 'Ir para o Painel' : 'Entrar'}
+              {isAuthenticated ? 'Ir para o Painel' : 'Testar Grátis'}
             </Link>
           </div>
         </div>
       </header>
 
       <main>
-        {/* Hero Institucional */}
+        {/* Hero Institucional + Consulta Gratuita por CNPJ */}
         <section className="relative overflow-hidden bg-linear-to-br from-institutional via-institutional to-institutional-end text-on-institutional">
-          <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 px-gutter-md py-16 lg:grid-cols-12 lg:px-gutter-lg lg:py-24">
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 px-gutter-md py-14 lg:grid-cols-12 lg:px-gutter-lg lg:py-20">
             {/* Coluna Esquerda */}
             <div className="flex min-w-0 flex-col gap-6 lg:col-span-7">
               <div className="inline-flex w-fit items-center gap-2 rounded-full border border-on-institutional/20 bg-institutional-surface/70 px-3.5 py-1.5 text-label-md text-institutional-muted">
@@ -185,13 +178,13 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
               </div>
 
               <h1 className="font-headline text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl">
-                Monitore licitações e dispensas de SP e do Brasil sem perder horas lendo editais.
+                Seu radar inteligente de oportunidades em compras públicas.
               </h1>
 
               <p className="max-w-xl text-pretty text-base leading-relaxed text-institutional-muted sm:text-lg">
-                O RastrearGov cruza diariamente oportunidades oficiais com o perfil da sua empresa,
-                gera um resumo executivo por IA com exigências críticas e envia os melhores matches
-                direto no seu WhatsApp.
+                Conhecemos sua empresa pelo CNPJ, identificamos o que ela vende e encontramos as
+                licitações e dispensas que realmente fazem sentido — com resumo por IA direto no seu
+                WhatsApp.
               </p>
 
               <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
@@ -199,7 +192,7 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
                   href={primaryCtaHref}
                   className="inline-flex items-center justify-center gap-2 rounded bg-light-surface px-6 py-3 font-label text-label-lg text-light-on-surface transition-colors hover:bg-light-surface-container"
                 >
-                  <span>{isAuthenticated ? 'Abrir Meu Painel' : 'Testar Acesso Piloto'}</span>
+                  <span>{isAuthenticated ? 'Abrir Meu Painel' : 'Criar Conta Grátis'}</span>
                   <MaterialIcon name="arrow_forward" className="text-[18px]" />
                 </Link>
                 <a
@@ -213,73 +206,22 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-body-sm text-institutional-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <MaterialIcon name="check_circle" className="text-[16px] text-success" />
-                  Setup em 2 minutos
+                  Radares ilimitados no teste
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <MaterialIcon name="check_circle" className="text-[16px] text-success" />
-                  Sem fidelidade
+                  Descontos nos planos 3, 6 e 12 meses
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <MaterialIcon name="check_circle" className="text-[16px] text-success" />
-                  Links oficiais auditáveis
+                  Links oficiais do PNCP
                 </span>
               </div>
             </div>
 
-            {/* Coluna Direita — Prévia real do Radar + Alerta WhatsApp */}
+            {/* Coluna Direita — Consulta Gratuita por CNPJ + WhatsApp */}
             <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-              <div className="rounded-lg border border-light-outline-subtle bg-light-surface p-5 text-light-on-surface shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-subtle pb-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2.5 py-1 font-label text-label-md text-on-success-container">
-                      <MaterialIcon name="auto_awesome" className="text-[14px]" />
-                      95% Aderência
-                    </span>
-                    <span className="inline-flex items-center rounded border border-light-outline-subtle bg-light-surface-container px-2.5 py-1 font-label text-label-md text-light-on-surface-variant">
-                      Pregão Eletrônico
-                    </span>
-                  </div>
-                  <span className="font-label text-label-md text-light-outline tabular-nums">
-                    Processo 82/2026
-                  </span>
-                </div>
-
-                <div className="mt-3.5 flex flex-col gap-2.5">
-                  <h2 className="font-title text-title-md text-light-on-surface">
-                    Município de Nhandeara — SP
-                  </h2>
-                  <p className="font-body text-body-sm text-light-on-surface-variant">
-                    Registro de Preços para futura e eventual aquisição de aparelhos de
-                    ar-condicionado split para unidades municipais.
-                  </p>
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <span className="inline-flex items-center gap-1 rounded bg-warning-container px-2.5 py-1 font-label text-label-md text-on-warning-container">
-                      <MaterialIcon name="warning" className="text-[14px]" />
-                      Exige atestado técnico
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-warning-container px-2.5 py-1 font-label text-label-md text-on-warning-container">
-                      <MaterialIcon name="schedule" className="text-[14px]" />
-                      Prazo curto de entrega
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-subtle pt-3.5">
-                  <div>
-                    <span className="block font-label text-label-md text-light-outline">
-                      Valor Estimado
-                    </span>
-                    <span className="font-headline text-lg font-semibold text-light-on-surface tabular-nums">
-                      R$ 557.681,00
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded bg-success px-3 py-1.5 font-label text-label-md text-on-success">
-                    <MaterialIcon name="chat" className="text-[15px]" />
-                    Enviado no WhatsApp
-                  </span>
-                </div>
-              </div>
+              <ConsultaGratisBox />
             </div>
           </div>
         </section>
@@ -293,7 +235,7 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
             <div className="flex max-w-2xl flex-col gap-2">
               <span className="font-label text-label-lg text-light-primary">COMO FUNCIONA</span>
               <h2 className="font-headline text-2xl font-semibold text-light-on-surface sm:text-3xl">
-                Da publicação do edital ao seu WhatsApp em 3 etapas automáticas
+                Mais oportunidades públicas. Menos tempo procurando.
               </h2>
             </div>
 
@@ -325,9 +267,9 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
         <section id="recursos" className="border-b border-light-outline-subtle bg-light-surface py-16 lg:py-20">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-gutter-md lg:px-gutter-lg">
             <div className="flex max-w-2xl flex-col gap-2">
-              <span className="font-label text-label-lg text-light-primary">ENGENHARIA B2B</span>
+              <span className="font-label text-label-lg text-light-primary">DIFERENCIAIS</span>
               <h2 className="font-headline text-2xl font-semibold text-light-on-surface sm:text-3xl">
-                Feito para quem precisa de precisão comercial, não de centenas de PDFs irrelevantes
+                Encontre licitações que combinam com sua empresa sem precisar de uma equipe técnica
               </h2>
             </div>
 
@@ -361,7 +303,7 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
             <div className="flex flex-col gap-2">
               <span className="font-label text-label-lg text-light-primary">SEGMENTOS PRIORITÁRIOS</span>
               <h2 className="font-headline text-2xl font-semibold text-light-on-surface">
-                Alta recorrência em compras públicas municipais
+                Alta recorrência em compras públicas municipais e estaduais
               </h2>
             </div>
 
@@ -379,7 +321,7 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
           </div>
         </section>
 
-        {/* Planos */}
+        {/* Planos (Sincronizados com o banco de dados) */}
         <section id="planos" className="bg-light-surface py-16 lg:py-20">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-gutter-md lg:px-gutter-lg">
             <div className="flex max-w-2xl flex-col gap-2">
@@ -388,74 +330,100 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
                 Escolha o alcance ideal para a sua operação
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant">
-                Comece validando oportunidades reais na sua região e escale para todo o Brasil
-                quando quiser.
+                Comece grátis com radares ilimitados no período de teste e aproveite descontos nos
+                pacotes de 3, 6 e 12 meses.
               </p>
             </div>
 
             <div className="grid grid-cols-1 items-stretch gap-gutter-lg lg:grid-cols-3">
-              {PLANOS.map((plano) => (
-                <article
-                  key={plano.nome}
-                  className={cx(
-                    'flex min-w-0 flex-col justify-between gap-6 rounded border p-gutter-lg',
-                    plano.destaque
-                      ? 'border-light-primary bg-light-surface shadow-md ring-1 ring-light-primary/20'
-                      : 'border-light-outline-subtle bg-light-surface-container-low/50',
-                  )}
-                >
-                  <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-headline text-headline-md text-light-on-surface">
-                        {plano.nome}
-                      </h3>
-                      {plano.destaque ? (
-                        <span className="rounded-full bg-light-primary-container px-2.5 py-0.5 font-label text-label-md text-light-on-primary-container">
-                          Mais escolhido
+              {listaPlanos.map((plano, idx) => {
+                const destaque =
+                  String(plano.slug).toUpperCase().includes('PRO') || idx === 1;
+                const isCorporativo = String(plano.slug).toUpperCase().includes('CORP');
+
+                return (
+                  <article
+                    key={plano.slug}
+                    className={cx(
+                      'flex min-w-0 flex-col justify-between gap-6 rounded border p-gutter-lg',
+                      destaque
+                        ? 'border-light-primary bg-light-surface shadow-md ring-1 ring-light-primary/20'
+                        : 'border-light-outline-subtle bg-light-surface-container-low/50',
+                    )}
+                  >
+                    <div className="flex flex-col gap-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-headline text-headline-md text-light-on-surface">
+                          {plano.nome}
+                        </h3>
+                        {destaque ? (
+                          <span className="rounded-full bg-light-primary-container px-2.5 py-0.5 font-label text-label-md text-light-on-primary-container">
+                            Mais escolhido
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-baseline gap-1">
+                        <span className="font-headline text-3xl font-bold text-light-on-surface tabular-nums">
+                          {formatarMoedaBRL(Number(plano.preco_mensal), false)}
                         </span>
-                      ) : null}
-                    </div>
+                        <span className="font-body text-body-sm text-light-on-surface-variant">
+                          /mês
+                        </span>
+                      </div>
 
-                    <div className="flex items-baseline gap-1">
-                      <span className="font-headline text-3xl font-bold text-light-on-surface tabular-nums">
-                        {plano.preco}
-                      </span>
-                      <span className="font-body text-body-sm text-light-on-surface-variant">
-                        {plano.periodo}
-                      </span>
-                    </div>
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        {plano.descricao}
+                      </p>
 
-                    <p className="font-body text-body-sm text-light-on-surface-variant">
-                      {plano.descricao}
-                    </p>
-
-                    <ul className="flex flex-col gap-2.5 border-t border-light-outline-subtle pt-4">
-                      {plano.itens.map((item) => (
-                        <li
-                          key={item}
-                          className="flex items-start gap-2 font-body text-body-sm text-light-on-surface"
-                        >
+                      <ul className="flex flex-col gap-2.5 border-t border-light-outline-subtle pt-4">
+                        <li className="flex items-start gap-2 font-body text-body-sm text-light-on-surface">
                           <MaterialIcon
                             name="check"
                             className="mt-0.5 shrink-0 text-[16px] text-success"
                           />
-                          <span>{item}</span>
+                          <span>Até {plano.limite_perfis} radares/perfis ativos</span>
                         </li>
-                      ))}
-                    </ul>
-                  </div>
+                        <li className="flex items-start gap-2 font-body text-body-sm text-light-on-surface">
+                          <MaterialIcon
+                            name="check"
+                            className="mt-0.5 shrink-0 text-[16px] text-success"
+                          />
+                          <span>
+                            {isCorporativo
+                              ? 'Multi-CNPJ liberado para assessorias e grupos'
+                              : '1 CNPJ vinculado por conta'}
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2 font-body text-body-sm text-light-on-surface">
+                          <MaterialIcon
+                            name="check"
+                            className="mt-0.5 shrink-0 text-[16px] text-success"
+                          />
+                          <span>Resumo executivo por IA e alertas no WhatsApp</span>
+                        </li>
+                        <li className="flex items-start gap-2 font-body text-body-sm text-light-on-surface">
+                          <MaterialIcon
+                            name="check"
+                            className="mt-0.5 shrink-0 text-[16px] text-success"
+                          />
+                          <span>Desconto nos ciclos Trimestral, Semestral e Anual</span>
+                        </li>
+                      </ul>
+                    </div>
 
-                  <Link
-                    href={isAuthenticated && plano.ctaHref === '/login' ? '/dashboard' : plano.ctaHref}
-                    className={cx(
-                      plano.destaque ? primaryButtonClasses : secondaryButtonClasses,
-                      'w-full px-4 py-2.5 text-label-lg',
-                    )}
-                  >
-                    {plano.ctaLabel}
-                  </Link>
-                </article>
-              ))}
+                    <Link
+                      href={isAuthenticated ? '/assinatura' : '/cadastro'}
+                      className={cx(
+                        destaque ? primaryButtonClasses : secondaryButtonClasses,
+                        'w-full px-4 py-2.5 text-label-lg',
+                      )}
+                    >
+                      {isAuthenticated ? `Assinar ${plano.nome}` : 'Testar grátis agora'}
+                    </Link>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -464,25 +432,19 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
         <section className="border-t border-light-outline-subtle bg-light-surface-container-low py-14">
           <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-5 px-gutter-md text-center lg:px-gutter-lg">
             <h2 className="font-headline text-2xl font-semibold text-light-on-surface sm:text-3xl">
-              Pronto para descobrir o que as prefeituras estão comprando hoje?
+              Descubra se existem licitações para os produtos e serviços que sua empresa oferece.
             </h2>
             <p className="max-w-xl font-body text-body-md text-light-on-surface-variant">
-              Acesse o painel do RastrearGov, configure suas palavras-chave e acompanhe os editais
-              mais aderentes ao seu negócio com clareza.
+              Cadastre seu CNPJ em menos de 1 minuto, libere seu acesso de teste imediato e receba
+              as melhores oportunidades no WhatsApp.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={primaryCtaHref}
                 className={cx(primaryButtonClasses, 'px-6 py-3 text-label-lg')}
               >
-                {primaryCtaLabel}
+                {isAuthenticated ? 'Abrir Meu Painel' : 'Consultar e Testar Gratuitamente'}
               </Link>
-              <a
-                href="mailto:contato@rastreargov.com.br?subject=Demonstracao%20RastrearGov"
-                className={cx(secondaryButtonClasses, 'px-6 py-3 text-label-lg')}
-              >
-                Solicitar demonstração
-              </a>
             </div>
           </div>
         </section>
@@ -496,7 +458,7 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
               <BrandMark className="h-3.5 w-3.5" strokeWidth={2.2} midRingOpacity={0.75} />
             </span>
             <span className="font-label text-light-on-surface">RastrearGov</span>
-            <span>• Radar Inteligente de Licitações Municipais</span>
+            <span>• Seu radar inteligente de oportunidades em compras públicas</span>
           </div>
           <span>© 2026 RastrearGov • Lei 14.133/2021 &amp; PNCP</span>
         </div>

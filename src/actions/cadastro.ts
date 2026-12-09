@@ -104,21 +104,17 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
       );
     }
 
-    // Enriquece dados via BrasilAPI no servidor (com fallback seguro para o que o usuário digitou)
     const dadosReceita = await consultarCnpjBrasilApi(cnpj);
     const razaoFinal = dadosReceita?.razaoSocial || razaoSocial;
     const fantasiaFinal =
-      dadosReceita?.nomeFantasia || (nomeFantasia && nomeFantasia.length > 1 ? nomeFantasia : razaoFinal);
-    const ufFinal =
-      dadosReceita?.uf || (uf && /^[A-Z]{2}$/.test(uf) ? uf : 'SP');
+      dadosReceita?.nomeFantasia ||
+      (nomeFantasia && nomeFantasia.length > 1 ? nomeFantasia : razaoFinal);
+    const ufFinal = dadosReceita?.uf || (uf && /^[A-Z]{2}$/.test(uf) ? uf : 'SP');
 
     const termosEditados = parsePalavras(palavrasSugeridas);
     const palavrasIniciais =
-      termosEditados.length > 0
-        ? termosEditados
-        : (dadosReceita?.palavrasSugeridas ?? []);
+      termosEditados.length > 0 ? termosEditados : (dadosReceita?.palavrasSugeridas ?? []);
 
-    // Busca dias de teste configurados no painel /admin
     const { data: config } = await admin
       .from('configuracoes_sistema')
       .select('trial_dias_padrao')
@@ -192,6 +188,12 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
       whatsapp_opt_in: Boolean(whatsappDestino),
       whatsapp_opt_in_em: whatsappDestino ? new Date().toISOString() : null,
     });
+
+    // 5. Se veio da consulta gratuita na Home, marca o lead como convertido
+    await admin
+      .from('leads_consulta')
+      .update({ convertido: true, atualizado_em: new Date().toISOString() })
+      .eq('cnpj', cnpj);
   } catch (err) {
     erroCadastro = (err as Error).message;
 
@@ -211,7 +213,6 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
     redirect(`/cadastro?erro=${encodeURIComponent(erroCadastro)}`);
   }
 
-  // 5. Autentica na sessão SSR e leva direto para revisar o radar inicial
   const supabase = await createClient();
   const { error: errLogin } = await supabase.auth.signInWithPassword({ email, password: senha });
   if (errLogin) {

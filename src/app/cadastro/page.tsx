@@ -19,6 +19,8 @@ export default async function CadastroPage({ searchParams }: CadastroPageProps) 
 
   const params = await searchParams;
   const erro = typeof params.erro === 'string' ? params.erro : undefined;
+  const initialCnpj = typeof params.cnpj === 'string' ? params.cnpj : '';
+  const initialWhatsapp = typeof params.whatsapp === 'string' ? params.whatsapp : '';
 
   return (
     <main className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10">
@@ -41,7 +43,7 @@ export default async function CadastroPage({ searchParams }: CadastroPageProps) 
           </div>
         )}
 
-        <CadastroCnpjForm />
+        <CadastroCnpjForm initialCnpj={initialCnpj} initialWhatsapp={initialWhatsapp} />
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Já tem uma conta?{' '}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cadastrarContaTrialAction } from '@/actions/cadastro';
 import {
   extrairPalavrasChaveCnae,
@@ -10,31 +10,37 @@ import {
 } from '@/lib/cnpj';
 
 function formatarTelefone(raw: string): string {
-  const d = raw.replace(/\D/g, '').slice(0, 11);
-  if (d.length <= 2) return d;
-  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  const d = raw.replace(/\D/g, '');
+  const semPais = d.startsWith('55') && (d.length === 12 || d.length === 13) ? d.slice(2) : d;
+  const lim = semPais.slice(0, 11);
+  if (lim.length <= 2) return lim;
+  if (lim.length <= 7) return `(${lim.slice(0, 2)}) ${lim.slice(2)}`;
+  return `(${lim.slice(0, 2)}) ${lim.slice(2, 7)}-${lim.slice(7)}`;
 }
 
-export function CadastroCnpjForm() {
-  const [cnpj, setCnpj] = useState('');
+interface CadastroCnpjFormProps {
+  initialCnpj?: string;
+  initialWhatsapp?: string;
+}
+
+export function CadastroCnpjForm({
+  initialCnpj = '',
+  initialWhatsapp = '',
+}: CadastroCnpjFormProps) {
+  const [cnpj, setCnpj] = useState(() => (initialCnpj ? formatarCnpj(initialCnpj) : ''));
   const [razaoSocial, setRazaoSocial] = useState('');
   const [nomeFantasia, setNomeFantasia] = useState('');
   const [uf, setUf] = useState('SP');
   const [cnaeDescricao, setCnaeDescricao] = useState('');
   const [palavrasSugeridas, setPalavrasSugeridas] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
+  const [whatsapp, setWhatsapp] = useState(() =>
+    initialWhatsapp ? formatarTelefone(initialWhatsapp) : ''
+  );
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
   const [avisoCnpj, setAvisoCnpj] = useState<string | null>(null);
+  const autoBuscouRef = useRef(false);
 
-  async function handleCnpjChange(valor: string) {
-    const formatado = formatarCnpj(valor);
-    setCnpj(formatado);
-    setAvisoCnpj(null);
-
-    const digitos = limparCnpj(formatado);
-    if (digitos.length < 14) return;
-
+  async function consultarCnpjAutomatico(digitos: string) {
     if (!validarCnpj(digitos)) {
       setAvisoCnpj('CNPJ inválido. Confira os 14 números digitados.');
       return;
@@ -44,7 +50,9 @@ export function CadastroCnpjForm() {
     try {
       const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digitos}`);
       if (!res.ok) {
-        setAvisoCnpj('Não foi possível consultar o CNPJ automaticamente. Preencha o nome da empresa abaixo.');
+        setAvisoCnpj(
+          'Não foi possível consultar o CNPJ automaticamente. Preencha o nome da empresa abaixo.'
+        );
         return;
       }
 
@@ -71,14 +79,35 @@ export function CadastroCnpjForm() {
       if (cnaePrincipal) setCnaeDescricao(cnaePrincipal);
 
       const termos = extrairPalavrasChaveCnae([cnaePrincipal, ...cnaesSec].filter(Boolean));
-      if (termos.length > 0 && !palavrasSugeridas.trim()) {
-        setPalavrasSugeridas(termos.join(', '));
+      if (termos.length > 0) {
+        setPalavrasSugeridas((atual) => (atual.trim() ? atual : termos.join(', ')));
       }
     } catch {
-      setAvisoCnpj('Consulta automática indisponível no momento. Você pode preencher os dados manualmente.');
+      setAvisoCnpj(
+        'Consulta automática indisponível no momento. Você pode preencher os dados manualmente.'
+      );
     } finally {
       setBuscandoCnpj(false);
     }
+  }
+
+  useEffect(() => {
+    if (autoBuscouRef.current) return;
+    const digitos = limparCnpj(initialCnpj);
+    if (digitos.length === 14) {
+      autoBuscouRef.current = true;
+      void consultarCnpjAutomatico(digitos);
+    }
+  }, [initialCnpj]);
+
+  async function handleCnpjChange(valor: string) {
+    const formatado = formatarCnpj(valor);
+    setCnpj(formatado);
+    setAvisoCnpj(null);
+
+    const digitos = limparCnpj(formatado);
+    if (digitos.length < 14) return;
+    await consultarCnpjAutomatico(digitos);
   }
 
   return (

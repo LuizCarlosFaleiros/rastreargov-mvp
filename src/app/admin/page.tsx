@@ -3,15 +3,28 @@ import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { requireSuperAdminContext } from '@/lib/supabase/auth';
 import {
   atualizarStatusTenantAction,
+  excluirLeadConsultaAction,
   salvarConfiguracoesSistemaAction,
   salvarPlanoSaasAction,
 } from '@/actions/admin';
 import { formatarDataHoraBR, formatarMoedaBRL } from '@/lib/format';
+import { formatarCnpj } from '@/lib/cnpj';
 
 export const dynamic = 'force-dynamic';
 
 interface AdminPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function formatarWhatsAppExibicao(e164: string): string {
+  const local = e164.startsWith('55') && e164.length >= 12 ? e164.slice(2) : e164;
+  if (local.length === 11) {
+    return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}`;
+  }
+  if (local.length === 10) {
+    return `(${local.slice(0, 2)}) ${local.slice(2, 6)}-${local.slice(6)}`;
+  }
+  return e164;
 }
 
 export default async function AdminPage({ searchParams }: AdminPageProps) {
@@ -26,15 +39,21 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
 
-  const [{ data: config }, { data: planos }, { data: tenants }] = await Promise.all([
-    admin.from('configuracoes_sistema').select('*').eq('id', 1).maybeSingle(),
-    admin.from('planos_saas').select('*').order('ordem', { ascending: true }),
-    admin
-      .from('tenants')
-      .select('id, cnpj, razao_social, nome_fantasia, plano, status_assinatura, trial_ate, criado_em')
-      .order('criado_em', { ascending: false })
-      .limit(50),
-  ]);
+  const [{ data: config }, { data: planos }, { data: tenants }, { data: leads }] =
+    await Promise.all([
+      admin.from('configuracoes_sistema').select('*').eq('id', 1).maybeSingle(),
+      admin.from('planos_saas').select('*').order('ordem', { ascending: true }),
+      admin
+        .from('tenants')
+        .select('id, cnpj, razao_social, nome_fantasia, plano, status_assinatura, trial_ate, criado_em')
+        .order('criado_em', { ascending: false })
+        .limit(50),
+      admin
+        .from('leads_consulta')
+        .select('*')
+        .order('atualizado_em', { ascending: false })
+        .limit(50),
+    ]);
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-8">
@@ -45,7 +64,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
               Super Admin • RastrearGov
             </p>
             <h1 className="text-2xl font-bold text-slate-900">
-              Configurações, Planos e Clientes
+              Configurações, Planos, Leads e Clientes
             </h1>
           </div>
           <Link
@@ -67,7 +86,112 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
           </div>
         )}
 
-        {/* 1. Período de Testes e Gateway de Pagamento */}
+        {/* 1. Leads da Consulta Gratuita (Home) */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Leads da Consulta Gratuita (Página Inicial)
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Empresas que consultaram CNPJ e WhatsApp na Home. Aborde rapidamente quem ainda não ativou o teste.
+              </p>
+            </div>
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+              {(leads ?? []).length} registros recentes
+            </span>
+          </div>
+
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th className="py-2 pr-4">Empresa / CNPJ</th>
+                  <th className="py-2 pr-4">Atividade (CNAE)</th>
+                  <th className="py-2 pr-4">Editais</th>
+                  <th className="py-2 pr-4">WhatsApp</th>
+                  <th className="py-2 pr-4">Status</th>
+                  <th className="py-2 pr-4">Consulta em</th>
+                  <th className="py-2 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(leads ?? []).length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-6 text-center text-sm text-slate-500">
+                      Nenhuma consulta gratuita registrada ainda.
+                    </td>
+                  </tr>
+                ) : (
+                  (leads ?? []).map((lead) => {
+                    const nomeEmpresa = lead.nome_fantasia || lead.razao_social || 'Empresa';
+                    const textoMsg = encodeURIComponent(
+                      `Olá! Vi que você consultou o CNPJ da *${nomeEmpresa}* no RastrearGov e encontramos *${lead.total_encontrado} licitações* abertas para o seu segmento. Quer que eu te ajude a ativar os alertas no WhatsApp?`
+                    );
+                    const linkWhatsApp = `https://wa.me/${lead.whatsapp}?text=${textoMsg}`;
+
+                    return (
+                      <tr key={lead.id}>
+                        <td className="py-3 pr-4">
+                          <div className="font-medium text-slate-900">{nomeEmpresa}</div>
+                          <div className="font-mono text-xs text-slate-500">
+                            {formatarCnpj(lead.cnpj)} {lead.uf ? `• ${lead.uf}` : ''}
+                          </div>
+                        </td>
+                        <td className="max-w-xs py-3 pr-4 text-xs text-slate-600">
+                          <span className="line-clamp-2">{lead.cnae_principal || '—'}</span>
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-slate-800">
+                          {lead.total_encontrado}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-xs text-slate-700">
+                          {formatarWhatsAppExibicao(lead.whatsapp)}
+                        </td>
+                        <td className="py-3 pr-4">
+                          {lead.convertido ? (
+                            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                              Conta criada
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                              Lead quente
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-slate-600">
+                          {formatarDataHoraBR(lead.atualizado_em)}
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <a
+                              href={linkWhatsApp}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                            >
+                              WhatsApp
+                            </a>
+                            <form action={excluirLeadConsultaAction}>
+                              <input type="hidden" name="lead_id" value={lead.id} />
+                              <button
+                                type="submit"
+                                className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                              >
+                                Remover
+                              </button>
+                            </form>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* 2. Período de Testes e Gateway de Pagamento */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900">
             Período de Testes (Trial), Descontos & Gateway de Pagamento
@@ -214,7 +338,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
           </form>
         </section>
 
-        {/* 2. Planos e Valores */}
+        {/* 3. Planos e Valores */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900">Planos e Valores</h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -299,7 +423,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
           </div>
         </section>
 
-        {/* 3. Gestão de Clientes (Tenants) */}
+        {/* 4. Gestão de Clientes (Tenants) */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900">Clientes Cadastrados</h2>
           <div className="mt-4 overflow-x-auto">
@@ -321,7 +445,9 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                         {t.nome_fantasia || t.razao_social}
                       </div>
                       {t.cnpj ? (
-                        <div className="font-mono text-xs text-slate-500">{t.cnpj}</div>
+                        <div className="font-mono text-xs text-slate-500">
+                          {formatarCnpj(t.cnpj)}
+                        </div>
                       ) : null}
                     </td>
                     <td className="py-3 pr-4 text-slate-600">{t.plano}</td>

@@ -97,6 +97,7 @@ export async function salvarPlanoSaasAction(formData: FormData): Promise<void> {
 
   revalidatePath('/admin');
   revalidatePath('/assinatura');
+  revalidatePath('/');
   redirect(`/admin?sucesso=${encodeURIComponent(`Plano "${nome}" atualizado!`)}`);
 }
 
@@ -132,4 +133,18 @@ export async function atualizarStatusTenantAction(formData: FormData): Promise<v
 
   revalidatePath('/admin');
   redirect(`/admin?sucesso=${encodeURIComponent('Status do cliente atualizado!')}`);
+}
+
+export async function excluirLeadConsultaAction(formData: FormData): Promise<void> {
+  await requireSuperAdminContext();
+  const admin = getAdminSupabase();
+
+  const leadId = String(formData.get('lead_id') ?? '').trim();
+  if (!leadId) {
+    redirect(`/admin?erro=${encodeURIComponent('Lead inválido.')}`);
+  }
+
+  await admin.from('leads_consulta').delete().eq('id', leadId);
+  revalidatePath('/admin');
+  redirect(`/admin?sucesso=${encodeURIComponent('Lead removido da lista.')}`);
 }
