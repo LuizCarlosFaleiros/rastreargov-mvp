@@ -9,9 +9,9 @@ export const dynamic = 'force-dynamic';
 export default async function AssinaturaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pagamento?: string }>;
+  searchParams: Promise<{ pagamento?: string; motivo?: string }>;
 }) {
-  const { pagamento } = await searchParams;
+  const { pagamento, motivo } = await searchParams;
   const auth = await requireAuthContext();
   const supabase = await createClient();
 
@@ -58,7 +58,12 @@ export default async function AssinaturaPage({
 
         {pagamento === 'erro' && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            <strong>Não foi possível iniciar o pagamento.</strong> Tente novamente ou entre em contato com o suporte.
+            <strong>Não foi possível iniciar o pagamento.</strong>{' '}
+            {motivo ? (
+              <span className="mt-1 block font-mono text-xs">{motivo}</span>
+            ) : (
+              'Tente novamente ou entre em contato com o suporte.'
+            )}
           </div>
         )}
 
