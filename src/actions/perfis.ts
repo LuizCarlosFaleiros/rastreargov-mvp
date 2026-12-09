@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireAuthContext } from '@/lib/supabase/auth';
 import { getWhatsAppProvider } from '@/lib/whatsapp/provider';
 import { normalizarTelefoneBrasilE164 } from '@/lib/telefone';
+import { executarMatchingImediatoPerfil } from '@/lib/matching-imediato';
 
 function parseListaTexto(values: FormDataEntryValue[]): string[] {
   return values
@@ -142,11 +143,19 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       redirect(`/perfis?erro=${encodeURIComponent('Erro ao atualizar perfil de monitoramento.')}`);
     }
 
+    const { inseridos } = await executarMatchingImediatoPerfil({
+      tenantId: auth.tenantId,
+      perfilId: parsed.data.perfilId,
+      limite: 30,
+    });
+
     revalidatePath('/perfis');
     revalidatePath('/dashboard');
-    redirect(
-      `/perfis?id=${encodeURIComponent(parsed.data.perfilId)}&sucesso=${encodeURIComponent('Perfil salvo com sucesso!')}`
-    );
+    const msg =
+      inseridos > 0
+        ? `Perfil salvo! ${inseridos} nova(s) licitação(ões) adicionada(s) ao Dashboard.`
+        : 'Perfil salvo com sucesso!';
+    redirect(`/perfis?id=${encodeURIComponent(parsed.data.perfilId)}&sucesso=${encodeURIComponent(msg)}`);
   } else {
     const { data: criado, error } = await supabase
       .from('perfis_monitoramento')
@@ -158,11 +167,19 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       redirect(`/perfis?erro=${encodeURIComponent('Erro ao criar perfil de monitoramento.')}`);
     }
 
+    const { inseridos } = await executarMatchingImediatoPerfil({
+      tenantId: auth.tenantId,
+      perfilId: criado.id,
+      limite: 30,
+    });
+
     revalidatePath('/perfis');
     revalidatePath('/dashboard');
-    redirect(
-      `/perfis?id=${encodeURIComponent(criado.id)}&sucesso=${encodeURIComponent('Novo radar criado com sucesso!')}`
-    );
+    const msg =
+      inseridos > 0
+        ? `Novo radar criado! ${inseridos} licitação(ões) já disponível(is) no Dashboard.`
+        : 'Novo radar criado com sucesso!';
+    redirect(`/perfis?id=${encodeURIComponent(criado.id)}&sucesso=${encodeURIComponent(msg)}`);
   }
 }
 

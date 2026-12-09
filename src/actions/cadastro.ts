@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { consultarCnpjBrasilApi, limparCnpj, validarCnpj } from '@/lib/cnpj';
 import { normalizarTelefoneBrasilE164 } from '@/lib/telefone';
+import { executarMatchingImediatoPerfil } from '@/lib/matching-imediato';
 
 const CadastroSchema = z.object({
   cnpj: z
@@ -170,18 +171,30 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
       throw new Error('Não foi possível vincular o usuário à empresa.');
     }
 
-    await admin.from('perfis_monitoramento').insert({
-      tenant_id: tenantIdCriado,
-      nome_perfil: 'Radar Principal',
-      ativo: palavrasIniciais.length > 0,
-      palavras_positivas: palavrasIniciais.length > 0 ? palavrasIniciais : ['licitacao'],
-      palavras_negativas: [],
-      ufs: [ufFinal],
-      codigos_ibge: [],
-      whatsapp_destino: whatsappDestino,
-      whatsapp_opt_in: Boolean(whatsappDestino),
-      whatsapp_opt_in_em: whatsappDestino ? new Date().toISOString() : null,
-    });
+    const { data: perfilCriado } = await admin
+      .from('perfis_monitoramento')
+      .insert({
+        tenant_id: tenantIdCriado,
+        nome_perfil: 'Radar Principal',
+        ativo: true,
+        palavras_positivas: palavrasIniciais.length > 0 ? palavrasIniciais : ['licitacao'],
+        palavras_negativas: [],
+        ufs: [ufFinal],
+        codigos_ibge: [],
+        whatsapp_destino: whatsappDestino,
+        whatsapp_opt_in: Boolean(whatsappDestino),
+        whatsapp_opt_in_em: whatsappDestino ? new Date().toISOString() : null,
+      })
+      .select('id')
+      .single();
+
+    if (perfilCriado?.id) {
+      await executarMatchingImediatoPerfil({
+        tenantId: tenantIdCriado,
+        perfilId: perfilCriado.id,
+        limite: 30,
+      });
+    }
 
     await admin
       .from('leads_consulta')
@@ -214,7 +227,5 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
     );
   }
 
-  redirect(
-    `/perfis?sucesso=${encodeURIComponent('Teste gratuito ativado! Revise as sugestões abaixo e salve seu radar.')}`
-  );
+  redirect('/dashboard?boas_vindas=1');
 }

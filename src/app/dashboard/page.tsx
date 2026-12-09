@@ -113,6 +113,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const bloqueado = auth.acessoBloqueado;
   const params = await searchParams;
 
+  const boasVindas = getSingleParam(params.boas_vindas) === '1';
   const queryText = getSingleParam(params.q);
   const ufFilter = getSingleParam(params.uf).toUpperCase();
   const modalidadeFilter = getSingleParam(params.modalidade);
@@ -153,7 +154,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  // Aplica filtros de tela (sem vazar município/órgão/processo na busca quando bloqueado)
   const filtered = allMatches.filter(({ op, score_aderencia, status_funil, resumo_ia_json }) => {
     if (status_funil !== activeFunnelKey) return false;
     if ((score_aderencia ?? 0) < minScore) return false;
@@ -179,7 +179,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     return true;
   });
 
-  // KPIs calculados sobre os dados reais
   const qualificadosCount = allMatches.filter((m) => (m.score_aderencia ?? 0) >= 60).length;
   const dispensasCount = allMatches.filter((m) =>
     m.op.modalidade.toLowerCase().includes('dispensa')
@@ -250,6 +249,26 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   return (
     <DashboardShell auth={auth} activeKey="oportunidades">
+      {boasVindas && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+          <div>
+            <p className="font-semibold">
+              Bem-vindo ao RastrearGov! Seu teste gratuito está ativo
+              {auth.diasRestantesTrial !== null ? ` (${auth.diasRestantesTrial} dias restantes)` : ''}.
+            </p>
+            <p className="text-xs text-emerald-800">
+              Já cruzamos seu CNPJ com os editais abertos abaixo. Você pode refinar palavras-chave e ativar o WhatsApp a qualquer momento.
+            </p>
+          </div>
+          <Link
+            href="/perfis"
+            className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+          >
+            Ajustar radar e WhatsApp
+          </Link>
+        </div>
+      )}
+
       {auth.isSuperAdmin && (
         <div className="mb-4 flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
           <span>Modo Super Admin ativo.</span>
