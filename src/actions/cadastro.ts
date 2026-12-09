@@ -160,7 +160,7 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
 
     const { error: errUsuario } = await admin.from('usuarios').insert({
       auth_user_id: authUserIdCriado,
-      tenant_id: tenantIdCriado,
+      tenant_id: tenant.id,
       nome,
       email,
       role: 'owner',
@@ -174,7 +174,7 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
     const { data: perfilCriado } = await admin
       .from('perfis_monitoramento')
       .insert({
-        tenant_id: tenantIdCriado,
+        tenant_id: tenant.id,
         nome_perfil: 'Radar Principal',
         ativo: true,
         palavras_positivas: palavrasIniciais.length > 0 ? palavrasIniciais : ['licitacao'],
@@ -190,7 +190,7 @@ export async function cadastrarContaTrialAction(formData: FormData): Promise<voi
 
     if (perfilCriado?.id) {
       await executarMatchingImediatoPerfil({
-        tenantId: tenantIdCriado,
+        tenantId: tenant.id,
         perfilId: perfilCriado.id,
         limite: 30,
       });

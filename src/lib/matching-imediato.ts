@@ -7,7 +7,6 @@ interface PerfilRow {
   palavras_positivas: string[] | null;
   palavras_negativas: string[] | null;
   ufs: string[] | null;
-  codigos_ibge: string[] | null;
   valor_minimo: number | null;
   valor_maximo: number | null;
 }
@@ -15,7 +14,6 @@ interface PerfilRow {
 interface OportunidadeRow {
   id: string;
   uf: string;
-  codigo_municipio_ibge: string | null;
   objeto_bruto: string;
   valor_estimado: number | null;
   valor_sigiloso: boolean;
@@ -48,7 +46,7 @@ export async function executarMatchingImediatoPerfil(params: {
   const { data: perfilData } = await admin
     .from('perfis_monitoramento')
     .select(
-      'id, tenant_id, ativo, palavras_positivas, palavras_negativas, ufs, codigos_ibge, valor_minimo, valor_maximo'
+      'id, tenant_id, ativo, palavras_positivas, palavras_negativas, ufs, valor_minimo, valor_maximo'
     )
     .eq('id', params.perfilId)
     .eq('tenant_id', params.tenantId)
@@ -67,7 +65,6 @@ export async function executarMatchingImediatoPerfil(params: {
     .map((p) => normalizarTexto(p))
     .filter((p) => p.length >= 2);
   const ufs = (perfil.ufs ?? []).map((u) => u.trim().toUpperCase()).filter(Boolean);
-  const ibges = (perfil.codigos_ibge ?? []).map((c) => c.trim()).filter(Boolean);
 
   const candidatosMap = new Map<string, number>();
 
@@ -91,20 +88,24 @@ export async function executarMatchingImediatoPerfil(params: {
     // Segue para a busca complementar abaixo
   }
 
-  // 2. Complementa com busca normalizada sem acentos (cobre termos extraídos do CNAE sem acento)
+  // 2. Complementa com busca normalizada sem acentos (cobre termos extraídos do CNAE)
   const agoraIso = new Date().toISOString();
   let query = admin
     .from('oportunidades')
-    .select('id, uf, codigo_municipio_ibge, objeto_bruto, valor_estimado, valor_sigiloso')
+    .select('id, uf, objeto_bruto, valor_estimado, valor_sigiloso')
     .or(`data_encerramento.is.null,data_encerramento.gte.${agoraIso}`)
     .order('coletado_em', { ascending: false })
-    .limit(250);
+    .limit(300);
 
   if (ufs.length > 0) {
     query = query.in('uf', ufs);
   }
 
-  const { data: opsData } = await query;
+  const { data: opsData, error: errOps } = await query;
+  if (errOps) {
+    console.error('[Matching Imediato] Erro ao consultar oportunidades:', errOps.message);
+  }
+
   const oportunidades = (opsData ?? []) as OportunidadeRow[];
 
   const apenasFallbackGenerico =
@@ -112,10 +113,6 @@ export async function executarMatchingImediatoPerfil(params: {
 
   for (const op of oportunidades) {
     if (candidatosMap.size >= limite && !candidatosMap.has(op.id)) continue;
-
-    if (ibges.length > 0 && (!op.codigo_municipio_ibge || !ibges.includes(op.codigo_municipio_ibge))) {
-      continue;
-    }
 
     if (!op.valor_sigiloso && op.valor_estimado !== null) {
       const val = Number(op.valor_estimado);
