@@ -24,7 +24,10 @@ export function DashboardShell({ auth, activeKey, children }: DashboardShellProp
   let badgeStatus = '';
   let badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
 
-  if (auth.empresa.statusAssinatura === 'trial') {
+  if (auth.isSuperAdmin) {
+    badgeStatus = 'Super Admin • Acesso Vitalício';
+    badgeClass = 'bg-blue-50 text-blue-800 border-blue-200';
+  } else if (auth.empresa.statusAssinatura === 'trial') {
     if (auth.acessoBloqueado) {
       badgeStatus = 'Período de teste encerrado';
       badgeClass = 'bg-red-50 text-red-700 border-red-200';
@@ -55,7 +58,7 @@ export function DashboardShell({ auth, activeKey, children }: DashboardShellProp
       homeHref="/dashboard"
       logoutAction={logoutAction}
     >
-      {/* Barra institucional persistente: Empresa, CNPJ, Usuário e Status do Plano */}
+      {/* Barra institucional persistente: Empresa, CNPJ, Usuário e Status */}
       <div className="mb-4 flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -77,12 +80,30 @@ export function DashboardShell({ auth, activeKey, children }: DashboardShellProp
           >
             {badgeStatus}
           </span>
-          <Link
-            href="/assinatura"
-            className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
-          >
-            Planos e Vencimentos →
-          </Link>
+
+          {auth.isSuperAdmin ? (
+            <>
+              <Link
+                href="/admin"
+                className="inline-flex items-center rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-800"
+              >
+                Painel Admin →
+              </Link>
+              <Link
+                href="/assinatura"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                Simular Checkout
+              </Link>
+            </>
+          ) : (
+            <Link
+              href="/assinatura"
+              className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+            >
+              Planos e Vencimentos →
+            </Link>
+          )}
         </div>
       </div>
 

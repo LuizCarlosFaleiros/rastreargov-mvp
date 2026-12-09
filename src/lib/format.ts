@@ -74,7 +74,7 @@ export function montarShellAccount(auth: AuthContext): ShellAccount {
   return {
     name: displayName,
     initials: gerarIniciais(displayName),
-    planLabel: rotuloPlano(auth.empresa.plano),
+    planLabel: auth.isSuperAdmin ? 'Super Admin • Ilimitado' : rotuloPlano(auth.empresa.plano),
   };
 }
 

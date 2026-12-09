@@ -288,18 +288,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </div>
       )}
 
-      {auth.isSuperAdmin && (
-        <div className="mb-4 flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
-          <span>Modo Super Admin ativo.</span>
-          <Link
-            href="/admin"
-            className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
-          >
-            Abrir Painel /admin →
-          </Link>
-        </div>
-      )}
-
       {bloqueado && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950">
           <div>
