@@ -43,6 +43,8 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
   const idSelecionado = typeof params.id === 'string' ? params.id : undefined;
   const sucesso = typeof params.sucesso === 'string' ? params.sucesso : null;
   const erro = typeof params.erro === 'string' ? params.erro : null;
+  const testeSucesso = typeof params.teste_sucesso === 'string' ? params.teste_sucesso : null;
+  const testeErro = typeof params.teste_erro === 'string' ? params.teste_erro : null;
 
   const supabase = await createClient();
 
@@ -118,6 +120,18 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
 
   return (
     <DashboardShell auth={auth} activeKey="perfis">
+      {erro ? (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {erro}
+        </div>
+      ) : null}
+
+      {sucesso ? (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {sucesso}
+        </div>
+      ) : null}
+
       {listaPerfis.length > 1 ? (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
           <span className="text-xs font-semibold uppercase text-slate-500">Seus radares:</span>
@@ -141,6 +155,7 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
       ) : null}
 
       <PerfisMonitoramentoScreen
+        key={perfilAtivo?.id ?? 'novo-perfil'}
         profile={profile}
         alerts={alerts}
         availableUfs={AVAILABLE_UFS}
@@ -150,7 +165,7 @@ export default async function PerfisPage({ searchParams }: PerfisPageProps) {
         sendTestAlertAction={enviarAlertaTesteWhatsAppAction}
         newProfileHref="/perfis?novo=1"
         saveStatusMessage={erro ?? sucesso}
-        testAlertStatusMessage={null}
+        testAlertStatusMessage={testeErro ?? testeSucesso}
       />
     </DashboardShell>
   );

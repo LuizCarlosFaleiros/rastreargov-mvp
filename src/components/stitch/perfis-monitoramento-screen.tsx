@@ -24,7 +24,7 @@ export interface MonitoringProfileValues {
 
 /** Valores iniciais da configuração de alertas no WhatsApp. */
 export interface WhatsAppAlertValues {
-  /** Exibe o selo "Canal WhatsApp Ativo" (verde) ou "Canal WhatsApp Pausado". */
+  /** Exibe o selo "Canal WhatsApp Ativo" (verde) ou "WhatsApp Pausado". */
   channelActive: boolean;
   phone: string;
   minScore: string;
@@ -101,6 +101,12 @@ export function PerfisMonitoramentoScreen({
   saveStatusMessage,
   testAlertStatusMessage,
 }: PerfisMonitoramentoScreenProps) {
+  const isTestWarningOrError =
+    Boolean(testAlertStatusMessage) &&
+    (testAlertStatusMessage!.toLowerCase().includes("simulado") ||
+      testAlertStatusMessage!.toLowerCase().includes("falha") ||
+      testAlertStatusMessage!.toLowerCase().includes("informe"));
+
   return (
     <>
       {/* Cabeçalho */}
@@ -384,9 +390,17 @@ export function PerfisMonitoramentoScreen({
               <span>Enviar Alerta de Teste</span>
             </button>
             {testAlertStatusMessage ? (
-              <span role="status" className="break-words text-center font-body text-body-sm text-success">
+              <div
+                role="status"
+                className={cx(
+                  "mt-1 rounded-lg border px-3 py-2 text-xs leading-relaxed",
+                  isTestWarningOrError
+                    ? "border-amber-200 bg-amber-50 text-amber-900"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-800",
+                )}
+              >
                 {testAlertStatusMessage}
-              </span>
+              </div>
             ) : null}
           </div>
         </aside>

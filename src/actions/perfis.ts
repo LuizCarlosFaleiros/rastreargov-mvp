@@ -27,6 +27,15 @@ function parseNumeroOpcional(raw: FormDataEntryValue | null): number | null {
   return Number.isFinite(num) && num >= 0 ? num : null;
 }
 
+function buildPerfisUrl(params: Record<string, string | undefined>): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v) qs.set(k, v);
+  }
+  const query = qs.toString();
+  return query ? `/perfis?${query}` : '/perfis';
+}
+
 const SalvarPerfilSchema = z.object({
   perfilId: z.string().uuid().optional(),
   nomePerfil: z.string().trim().min(2, 'Informe um nome para o perfil.').max(120),
@@ -45,6 +54,8 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
   const auth = await requireAuthContext();
 
   const perfilIdRaw = formData.get('perfil_id') ?? formData.get('perfilId');
+  const perfilIdStr = perfilIdRaw && String(perfilIdRaw).trim() ? String(perfilIdRaw).trim() : undefined;
+
   const nacional = formData.get('nacional') === 'on' || formData.get('nacional') === 'true';
   const ufsBrutas = parseListaTexto(formData.getAll('ufs'))
     .map((uf) => uf.toUpperCase())
@@ -62,11 +73,16 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
   const telefoneNormalizado = normalizarTelefoneBrasilE164(telefoneRaw);
 
   if (telefoneDigitos.length > 0 && !telefoneNormalizado) {
-    redirect(`/perfis?erro=${encodeURIComponent('Informe um número de WhatsApp real válido com DDD.')}`);
+    redirect(
+      buildPerfisUrl({
+        id: perfilIdStr,
+        erro: 'Informe um número de WhatsApp real válido com DDD.',
+      })
+    );
   }
 
   const parsed = SalvarPerfilSchema.safeParse({
-    perfilId: perfilIdRaw && String(perfilIdRaw).trim() ? String(perfilIdRaw).trim() : undefined,
+    perfilId: perfilIdStr,
     nomePerfil: String(formData.get('nome') ?? formData.get('nome_perfil') ?? '').trim(),
     ativo: formData.get('ativo') === 'on' || formData.get('ativo') === 'true',
     palavrasPositivas: parseListaTexto(formData.getAll('palavras_positivas')),
@@ -81,7 +97,7 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
 
   if (!parsed.success) {
     const msg = parsed.error.issues[0]?.message ?? 'Verifique os campos do perfil.';
-    redirect(`/perfis?erro=${encodeURIComponent(msg)}`);
+    redirect(buildPerfisUrl({ id: perfilIdStr, erro: msg }));
   }
 
   const supabase = await createClient();
@@ -107,9 +123,9 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       const limite = Number(planoRow?.limite_perfis ?? 2);
       if ((totalPerfis ?? 0) >= limite) {
         redirect(
-          `/perfis?erro=${encodeURIComponent(
-            `Seu plano atual permite até ${limite} radares. Faça upgrade em /assinatura para criar mais.`
-          )}`
+          buildPerfisUrl({
+            erro: `Seu plano atual permite até ${limite} radares. Faça upgrade em /assinatura para criar mais.`,
+          })
         );
       }
     }
@@ -140,7 +156,12 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       .eq('tenant_id', auth.tenantId);
 
     if (error) {
-      redirect(`/perfis?erro=${encodeURIComponent('Erro ao atualizar perfil de monitoramento.')}`);
+      redirect(
+        buildPerfisUrl({
+          id: parsed.data.perfilId,
+          erro: 'Erro ao atualizar perfil de monitoramento.',
+        })
+      );
     }
 
     const { inseridos } = await executarMatchingImediatoPerfil({
@@ -155,7 +176,7 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       inseridos > 0
         ? `Perfil salvo! ${inseridos} nova(s) licitação(ões) adicionada(s) ao Dashboard.`
         : 'Perfil salvo com sucesso!';
-    redirect(`/perfis?id=${encodeURIComponent(parsed.data.perfilId)}&sucesso=${encodeURIComponent(msg)}`);
+    redirect(buildPerfisUrl({ id: parsed.data.perfilId, sucesso: msg }));
   } else {
     const { data: criado, error } = await supabase
       .from('perfis_monitoramento')
@@ -164,7 +185,7 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       .single();
 
     if (error || !criado) {
-      redirect(`/perfis?erro=${encodeURIComponent('Erro ao criar perfil de monitoramento.')}`);
+      redirect(buildPerfisUrl({ erro: 'Erro ao criar perfil de monitoramento.' }));
     }
 
     const { inseridos } = await executarMatchingImediatoPerfil({
@@ -179,7 +200,7 @@ export async function salvarPerfilAction(formData: FormData): Promise<void> {
       inseridos > 0
         ? `Novo radar criado! ${inseridos} licitação(ões) já disponível(is) no Dashboard.`
         : 'Novo radar criado com sucesso!';
-    redirect(`/perfis?id=${encodeURIComponent(criado.id)}&sucesso=${encodeURIComponent(msg)}`);
+    redirect(buildPerfisUrl({ id: criado.id, sucesso: msg }));
   }
 }
 
@@ -189,7 +210,12 @@ export async function salvarWhatsAppConfigAction(formData: FormData): Promise<vo
   const telefone = normalizarTelefoneBrasilE164(formData.get('whatsapp_numero'));
 
   if (!telefone) {
-    redirect(`/perfis?erro=${encodeURIComponent('Informe um número de WhatsApp real válido com DDD.')}`);
+    redirect(
+      buildPerfisUrl({
+        id: perfilId || undefined,
+        erro: 'Informe um número de WhatsApp real válido com DDD.',
+      })
+    );
   }
 
   const supabase = await createClient();
@@ -205,33 +231,68 @@ export async function salvarWhatsAppConfigAction(formData: FormData): Promise<vo
   const { error } = perfilId ? await query.eq('id', perfilId) : await query;
 
   if (error) {
-    redirect(`/perfis?erro=${encodeURIComponent('Erro ao salvar número de WhatsApp.')}`);
+    redirect(
+      buildPerfisUrl({
+        id: perfilId || undefined,
+        erro: 'Erro ao salvar número de WhatsApp.',
+      })
+    );
   }
 
   revalidatePath('/perfis');
-  redirect(`/perfis?sucesso=${encodeURIComponent('Configuração de WhatsApp salva!')}`);
+  redirect(
+    buildPerfisUrl({
+      id: perfilId || undefined,
+      sucesso: 'Configuração de WhatsApp salva!',
+    })
+  );
 }
 
 export async function enviarAlertaTesteWhatsAppAction(formData: FormData): Promise<void> {
   const auth = await requireAuthContext();
+  const perfilId = String(formData.get('perfil_id') ?? '').trim() || undefined;
+  const whatsappAtivo =
+    formData.get('whatsapp_ativo') === 'on' || formData.get('whatsapp_ativo') === 'true';
   const telefoneForm = normalizarTelefoneBrasilE164(formData.get('whatsapp_numero'));
 
   const supabase = await createClient();
   let destino = telefoneForm;
 
   if (!destino) {
-    const { data: perfil } = await supabase
+    const query = supabase
       .from('perfis_monitoramento')
       .select('whatsapp_destino')
       .eq('tenant_id', auth.tenantId)
       .not('whatsapp_destino', 'is', null)
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+
+    const { data: perfil } = perfilId
+      ? await query.eq('id', perfilId).maybeSingle()
+      : await query.maybeSingle();
+
     destino = perfil?.whatsapp_destino ?? null;
   }
 
   if (!destino) {
-    redirect(`/perfis?erro=${encodeURIComponent('Informe e salve um número de WhatsApp válido antes de testar.')}`);
+    redirect(
+      buildPerfisUrl({
+        id: perfilId,
+        teste_erro: 'Informe um número de WhatsApp válido com DDD antes de testar.',
+      })
+    );
+  }
+
+  // Sincroniza número e status do canal WhatsApp no perfil ao testar
+  if (perfilId) {
+    await supabase
+      .from('perfis_monitoramento')
+      .update({
+        whatsapp_destino: destino,
+        whatsapp_opt_in: whatsappAtivo,
+        ...(whatsappAtivo ? { whatsapp_opt_in_em: new Date().toISOString() } : {}),
+      })
+      .eq('id', perfilId)
+      .eq('tenant_id', auth.tenantId);
   }
 
   const provider = getWhatsAppProvider();
@@ -240,14 +301,26 @@ export async function enviarAlertaTesteWhatsAppAction(formData: FormData): Promi
     `*RastrearGov — Alerta de Teste*\nCanal ativo para *${auth.empresa.nomeFantasia || auth.empresa.razaoSocial}*. Você receberá aqui os editais com alta aderência.`
   );
 
+  revalidatePath('/perfis');
+
   if (!envio.ok) {
-    redirect(`/perfis?erro=${encodeURIComponent(`Falha no teste WhatsApp: ${envio.erro ?? 'erro'}`)}`);
+    redirect(
+      buildPerfisUrl({
+        id: perfilId,
+        teste_erro: `Falha no envio WhatsApp: ${envio.erro ?? 'erro desconhecido'}`,
+      })
+    );
   }
 
   const msg =
     envio.provider === 'simulado'
-      ? `Teste simulado para +${destino} (configure EVOLUTION_API_URL no .env.local para envio real).`
-      : `Alerta de teste enviado para +${destino}!`;
+      ? `Teste simulado para +${destino}. Configure EVOLUTION_API_URL, EVOLUTION_API_KEY e EVOLUTION_INSTANCE_NAME na Vercel para disparo real.`
+      : `Alerta de teste enviado com sucesso para +${destino}!`;
 
-  redirect(`/perfis?sucesso=${encodeURIComponent(msg)}`);
+  redirect(
+    buildPerfisUrl({
+      id: perfilId,
+      teste_sucesso: msg,
+    })
+  );
 }
