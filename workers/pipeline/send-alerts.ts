@@ -199,6 +199,7 @@ async function main() {
       tenant_id: item.tenant_id,
       match_id: item.id,
       canal: 'whatsapp',
+      provider: envio.provider,
       destino,
       status_envio: envio.ok ? 'enviado' : 'erro',
       erro_detalhe: envio.erro ?? null,
