@@ -24,6 +24,7 @@ export interface LoginScreenProps {
   defaultEmail?: string;
   forgotPasswordHref: string;
   requestAccessHref: string;
+  requestAccessLabel?: string;
   /** Desabilita os botões durante o envio. */
   pending?: boolean;
 }
@@ -48,6 +49,7 @@ export function LoginScreen({
   defaultEmail,
   forgotPasswordHref,
   requestAccessHref,
+  requestAccessLabel = "Cadastre-se grátis",
   pending = false,
 }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
@@ -66,15 +68,17 @@ export function LoginScreen({
 
         {/* Topo: Logo minimalista */}
         <header className="relative z-10 flex items-center gap-gutter-sm">
-          <div className="flex h-9 w-9 items-center justify-center rounded border border-on-institutional/20 bg-institutional-surface/70">
-            <BrandMark className="h-5 w-5 text-on-institutional" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-title text-title-md tracking-tight text-on-institutional">RastrearGov</span>
-            <span className="font-label text-label-md text-institutional-subtle">
-              Radar Inteligente de Licitações Municipais
-            </span>
-          </div>
+          <Link href="/" className="flex items-center gap-gutter-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded border border-on-institutional/20 bg-institutional-surface/70">
+              <BrandMark className="h-5 w-5 text-on-institutional" />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-title text-title-md tracking-tight text-on-institutional">RastrearGov</span>
+              <span className="font-label text-label-md text-institutional-subtle">
+                Radar Inteligente de Licitações Municipais
+              </span>
+            </div>
+          </Link>
         </header>
 
         {/* Centro: Título principal e diferenciais */}
@@ -202,7 +206,7 @@ export function LoginScreen({
             <div className="grow border-t border-light-outline-subtle" />
           </div>
 
-          {/* Botão secundário: Link mágico (envia o mesmo formulário para outra action) */}
+          {/* Botão secundário: Acesso rápido sem senha */}
           <button
             type="submit"
             form={formId}
@@ -211,11 +215,11 @@ export function LoginScreen({
             className={cx(secondaryButtonClasses, "w-full px-5 py-2.5 text-label-lg focus-visible:ring-offset-2")}
           >
             <MaterialIcon name="mail" className="text-[18px] text-light-primary" />
-            <span>Receber link mágico por e-mail</span>
+            <span>Entrar com link por e-mail</span>
           </button>
         </div>
 
-        {/* Rodapé discreto */}
+        {/* Rodapé de cadastro */}
         <footer className="mx-auto w-full max-w-md pt-gutter-xl text-center">
           <p className="font-body text-body-sm text-light-on-surface-variant">
             Ainda não tem conta?{" "}
@@ -223,7 +227,7 @@ export function LoginScreen({
               href={requestAccessHref}
               className="font-label text-label-lg text-light-primary transition-colors duration-state-change hover:text-light-primary-hover"
             >
-              Solicitar acesso piloto
+              {requestAccessLabel}
             </Link>
           </p>
         </footer>

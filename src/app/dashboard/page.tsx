@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { DashboardShell } from '@/components/domain/dashboard-shell';
+import { ReferralBanner } from '@/components/domain/referral-banner';
 import {
   OportunidadesScreen,
   type FunnelTab,
@@ -113,6 +114,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const bloqueado = auth.acessoBloqueado;
   const params = await searchParams;
 
+  const sucesso = getSingleParam(params.sucesso);
   const boasVindas = getSingleParam(params.boas_vindas) === '1';
   const queryText = getSingleParam(params.q);
   const ufFilter = getSingleParam(params.uf).toUpperCase();
@@ -266,8 +268,24 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     ? formatarDataHoraBR(ultimaColeta.coletado_em)
     : 'Aguardando primeira coleta';
 
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov-mvp.vercel.app').replace(
+    /\/$/,
+    ''
+  );
+  const refCodigo = auth.empresa.cnpj
+    ? auth.empresa.cnpj.replace(/\D/g, '')
+    : auth.tenantId.slice(0, 8);
+  const referralUrl = `${appBaseUrl}/cadastro?ref=${refCodigo}`;
+  const nomeEmpresa = auth.empresa.nomeFantasia || auth.empresa.razaoSocial;
+
   return (
     <DashboardShell auth={auth} activeKey="oportunidades">
+      {sucesso ? (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {sucesso}
+        </div>
+      ) : null}
+
       {boasVindas && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
           <div>
@@ -309,6 +327,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         lastSyncLabel={lastSyncLabel}
         configureProfilesHref="/perfis"
         kpis={kpis}
+        referralSlot={
+          !bloqueado ? (
+            <ReferralBanner referralUrl={referralUrl} empresaNome={nomeEmpresa} />
+          ) : null
+        }
         filters={{
           action: '/dashboard',
           values: {

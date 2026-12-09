@@ -34,8 +34,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       loginAction={loginComSenhaAction}
       magicLinkAction={loginMagicLinkAction}
       feedback={feedback}
-      forgotPasswordHref="/login?erro=Use+o+bot%C3%A3o+de+Link+M%C3%A1gico+abaixo+para+acessar+sem+senha."
-      requestAccessHref="mailto:contato@rastreargov.com.br?subject=Acesso%20Piloto%20RastrearGov"
+      forgotPasswordHref="/esqueci-senha"
+      requestAccessHref="/cadastro"
+      requestAccessLabel="Cadastre-se grátis"
     />
   );
 }

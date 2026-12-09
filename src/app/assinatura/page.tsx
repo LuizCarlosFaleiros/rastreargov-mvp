@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ReferralBanner } from '@/components/domain/referral-banner';
 import { requireAuthContext } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
 import { formatarMoedaBRL } from '@/lib/format';
@@ -78,6 +79,16 @@ export default async function AssinaturaPage({
     },
   ];
 
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://rastreargov-mvp.vercel.app').replace(
+    /\/$/,
+    ''
+  );
+  const refCodigo = auth.empresa.cnpj
+    ? auth.empresa.cnpj.replace(/\D/g, '')
+    : auth.tenantId.slice(0, 8);
+  const referralUrl = `${appBaseUrl}/cadastro?ref=${refCodigo}`;
+  const nomeEmpresa = auth.empresa.nomeFantasia || auth.empresa.razaoSocial;
+
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-10 sm:px-8">
       <div className="mx-auto max-w-5xl space-y-8">
@@ -87,7 +98,7 @@ export default async function AssinaturaPage({
               Assinatura • RastrearGov
             </p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              Escolha o plano ideal para a {auth.empresa.nomeFantasia || auth.empresa.razaoSocial}
+              Escolha o plano ideal para a {nomeEmpresa}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               Desbloqueie municípios, órgãos, editais completos e alertas automáticos no WhatsApp.
@@ -103,9 +114,7 @@ export default async function AssinaturaPage({
 
         {/* Seletor de Ciclo (Mensal / Trimestral / Semestral / Anual) */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-sm font-medium text-slate-700">
-            Período de cobrança:
-          </div>
+          <div className="text-sm font-medium text-slate-700">Período de cobrança:</div>
           <div className="flex flex-wrap gap-2">
             {opcoesCiclo.map((op) => {
               const ativo = cicloSelecionado === op.meses;
@@ -229,12 +238,10 @@ export default async function AssinaturaPage({
           })}
         </div>
 
-        {/* Troca de E-mail de Acesso e Pagamento + Sugestão Leve de Indicação */}
+        {/* Troca de E-mail de Acesso e Pagamento + Indicação */}
         <div className="grid gap-6 md:grid-cols-2">
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="text-base font-bold text-slate-900">
-              E-mail de acesso e pagamento
-            </h3>
+            <h3 className="text-base font-bold text-slate-900">E-mail de acesso e pagamento</h3>
             <p className="mt-1 text-xs text-slate-600">
               Para assinatura recorrente no cartão, utilize um e-mail real válido (preferencialmente o mesmo da sua conta Mercado Pago).
             </p>
@@ -268,17 +275,7 @@ export default async function AssinaturaPage({
             </form>
           </section>
 
-          <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-6">
-            <h3 className="text-base font-bold text-slate-900">
-              Conhece outra empresa que vende para o governo?
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-              Compartilhe o <strong>RastrearGov</strong> com fornecedores e parceiros comerciais. Eles podem testar grátis e descobrir oportunidades abertas no PNCP em segundos.
-            </p>
-            <div className="mt-4 rounded-lg border border-blue-200 bg-white px-3 py-2 font-mono text-xs text-slate-700 select-all">
-              https://rastreargov-mvp.vercel.app/cadastro
-            </div>
-          </section>
+          <ReferralBanner referralUrl={referralUrl} empresaNome={nomeEmpresa} compact />
         </div>
       </div>
     </main>
