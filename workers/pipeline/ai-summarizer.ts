@@ -6,9 +6,12 @@ let aiClient: GoogleGenAI | null = null;
 function getAiClient(): GoogleGenAI {
   if (aiClient) return aiClient;
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
+
   if (!apiKey) {
-    throw new Error('Variável GEMINI_API_KEY ausente no .env.local.');
+    throw new Error('Variável GEMINI_API_KEY (ou GOOGLE_API_KEY) ausente no ambiente.');
   }
 
   aiClient = new GoogleGenAI({ apiKey });
@@ -54,34 +57,13 @@ function erroRecuperavelGemini(err: unknown): boolean {
   return /429|500|502|503|504|UNAVAILABLE|RESOURCE_EXHAUSTED|DEADLINE_EXCEEDED|fetch failed|timeout/i.test(msg);
 }
 
-export async function resumirOportunidadeComIA(
-  oportunidade: OportunidadeCandidata,
-  perfil: PerfilResumoInput
-): Promise<ResumoIA | null> {
-  const ai = getAiClient();
-  const modelName = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-
-  const valorTexto =
-    oportunidade.valor_sigiloso || oportunidade.valor_estimado === null
-      ? 'Sigiloso / Não informado'
-      : `R$ ${Number(oportunidade.valor_estimado).toFixed(2)}`;
-
-  const prazoTexto = oportunidade.data_encerramento ?? 'Não informado';
-
-  const userPrompt = `PERFIL DA EMPRESA:
-- Palavras-chave positivas: ${perfil.palavras_positivas.join(', ')}
-- Palavras-chave negativas: ${perfil.palavras_negativas.length > 0 ? perfil.palavras_negativas.join(', ') : 'Nenhuma'}
-
-<edital_nao_confiavel>
-Órgão: ${oportunidade.nome_orgao} (${oportunidade.municipio_nome ?? 'Município não informado'} - ${oportunidade.uf})
-Modalidade: ${oportunidade.modalidade} | Processo: ${oportunidade.numero_processo}/${oportunidade.ano}
-Valor estimado registrado: ${valorTexto}
-Data de encerramento registrada: ${prazoTexto}
-Objeto: ${oportunidade.objeto_bruto}
-</edital_nao_confiavel>`;
-
-  const maxTentativas = 3;
-  let rawText: string | undefined;
+async function chamarModeloGemini(
+  ai: GoogleGenAI,
+  modelName: string,
+  userPrompt: string,
+  oportunidadeId: string
+): Promise<string | undefined> {
+  const maxTentativas = 2;
 
   for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
     try {
@@ -122,13 +104,12 @@ Objeto: ${oportunidade.objeto_bruto}
         },
       });
 
-      rawText = response.text;
-      break;
+      return response.text;
     } catch (err) {
       if (tentativa < maxTentativas && erroRecuperavelGemini(err)) {
-        const espera = Math.pow(2, tentativa) * 1500 + Math.floor(Math.random() * 500);
+        const espera = 1500 + Math.floor(Math.random() * 500);
         console.warn(
-          `  ↻ [IA] Instabilidade temporária (${oportunidade.id}). Tentativa ${tentativa}/${maxTentativas}. Aguardando ${espera}ms...`
+          `  ↻ [IA:${modelName}] Instabilidade temporária (${oportunidadeId}). Tentativa ${tentativa}/${maxTentativas}. Aguardando ${espera}ms...`
         );
         await sleep(espera);
         continue;
@@ -137,7 +118,51 @@ Objeto: ${oportunidade.objeto_bruto}
     }
   }
 
+  return undefined;
+}
+
+export async function resumirOportunidadeComIA(
+  oportunidade: OportunidadeCandidata,
+  perfil: PerfilResumoInput
+): Promise<ResumoIA | null> {
+  const ai = getAiClient();
+  const primaryModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const modelos = Array.from(new Set([primaryModel, 'gemini-2.5-flash']));
+
+  const valorTexto =
+    oportunidade.valor_sigiloso || oportunidade.valor_estimado === null
+      ? 'Sigiloso / Não informado'
+      : `R$ ${Number(oportunidade.valor_estimado).toFixed(2)}`;
+
+  const prazoTexto = oportunidade.data_encerramento ?? 'Não informado';
+
+  const userPrompt = `PERFIL DA EMPRESA:
+- Palavras-chave positivas: ${perfil.palavras_positivas.join(', ')}
+- Palavras-chave negativas: ${perfil.palavras_negativas.length > 0 ? perfil.palavras_negativas.join(', ') : 'Nenhuma'}
+
+<edital_nao_confiavel>
+Órgão: ${oportunidade.nome_orgao} (${oportunidade.municipio_nome ?? 'Município não informado'} - ${oportunidade.uf})
+Modalidade: ${oportunidade.modalidade} | Processo: ${oportunidade.numero_processo}/${oportunidade.ano}
+Valor estimado registrado: ${valorTexto}
+Data de encerramento registrada: ${prazoTexto}
+Objeto: ${oportunidade.objeto_bruto}
+</edital_nao_confiavel>`;
+
+  let rawText: string | undefined;
+  let ultimoErro: unknown = null;
+
+  for (const modelo of modelos) {
+    try {
+      rawText = await chamarModeloGemini(ai, modelo, userPrompt, oportunidade.id);
+      if (rawText) break;
+    } catch (err) {
+      ultimoErro = err;
+      console.warn(`  ↻ [IA] Falha no modelo ${modelo} (${oportunidade.id}), tentando próximo...`);
+    }
+  }
+
   if (!rawText) {
+    if (ultimoErro) throw ultimoErro;
     console.warn(`[IA] Resposta vazia para oportunidade ${oportunidade.id}`);
     return null;
   }

@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { notFound, redirect } from 'next/navigation';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { z } from 'zod';
@@ -90,6 +91,15 @@ function rotuloConfianca(nivel: string | null | undefined): string {
   return 'Não avaliada';
 }
 
+function isResumoPreenchido(resumo: ResumoIA | null | undefined): resumo is ResumoIA {
+  return Boolean(
+    resumo &&
+      typeof resumo === 'object' &&
+      typeof resumo.resumo_executivo === 'string' &&
+      resumo.resumo_executivo.trim().length > 0
+  );
+}
+
 export default async function DetalheOportunidadePage({ params, searchParams }: DetalhePageProps) {
   const auth = await requireAuthContext();
 
@@ -127,12 +137,15 @@ export default async function DetalheOportunidadePage({ params, searchParams }: 
     notFound();
   }
 
-  let resumo = row.resumo_ia_json;
+  let resumo: ResumoIA | null = isResumoPreenchido(row.resumo_ia_json) ? row.resumo_ia_json : null;
   let scoreAtual = row.score_aderencia;
   let confiancaAtual = row.confianca_extracao;
+  let erroIaDetalhe: string | null = null;
 
-  // IA sob demanda: se o match veio da triagem rápida e ainda não foi resumido pelo Gemini, analisa agora
-  if (!resumo && process.env.GEMINI_API_KEY) {
+  const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+
+  // IA sob demanda: se o match ainda não possui análise válida, gera agora
+  if (!resumo && geminiKey) {
     try {
       const perfilQuery = supabase
         .from('perfis_monitoramento')
@@ -169,6 +182,12 @@ export default async function DetalheOportunidadePage({ params, searchParams }: 
         scoreAtual = gerada.score_aderencia;
         confiancaAtual = gerada.confianca_extracao;
 
+        const updatePayload = {
+          resumo_ia_json: gerada,
+          score_aderencia: gerada.score_aderencia,
+          confianca_extracao: gerada.confianca_extracao,
+        };
+
         if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
           const admin = createAdminClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -178,18 +197,30 @@ export default async function DetalheOportunidadePage({ params, searchParams }: 
 
           await admin
             .from('matches_oportunidades')
-            .update({
-              resumo_ia_json: gerada,
-              score_aderencia: gerada.score_aderencia,
-              confianca_extracao: gerada.confianca_extracao,
-            })
+            .update(updatePayload)
+            .eq('id', row.id)
+            .eq('tenant_id', auth.tenantId);
+        } else {
+          await supabase
+            .from('matches_oportunidades')
+            .update(updatePayload)
             .eq('id', row.id)
             .eq('tenant_id', auth.tenantId);
         }
+      } else {
+        erroIaDetalhe = 'A IA não retornou um resumo estruturado nesta tentativa.';
       }
     } catch (err) {
-      console.error('[Detalhe IA Sob Demanda] Falha ao resumir:', (err as Error).message);
+      erroIaDetalhe = (err as Error).message || 'Falha temporária na API do Gemini.';
+      console.error('[Detalhe IA Sob Demanda] Falha ao resumir:', erroIaDetalhe);
     }
+  } else if (!resumo && !geminiKey) {
+    erroIaDetalhe = 'Chave GEMINI_API_KEY não configurada nas variáveis de ambiente da Vercel.';
+  }
+
+  async function reprocessarIaAction() {
+    'use server';
+    revalidatePath(`/oportunidades/${id}`);
   }
 
   const cidadeUf = op.municipio_nome ? `${op.municipio_nome}/${op.uf}` : op.uf;
@@ -222,6 +253,25 @@ export default async function DetalheOportunidadePage({ params, searchParams }: 
 
   return (
     <DashboardShell auth={auth} activeKey="oportunidades">
+      {!resumo ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <div>
+            <p className="font-semibold">Análise automática pendente para este edital</p>
+            <p className="mt-0.5 text-amber-800">
+              {erroIaDetalhe ?? 'Clique ao lado para solicitar a leitura imediata pela IA.'}
+            </p>
+          </div>
+          <form action={reprocessarIaAction}>
+            <button
+              type="submit"
+              className="rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+            >
+              Gerar Análise com IA Agora
+            </button>
+          </form>
+        </div>
+      ) : null}
+
       <DetalheOportunidadeScreen
         opportunity={opportunity}
         listHref="/dashboard"
